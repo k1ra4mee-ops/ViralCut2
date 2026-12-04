@@ -39,3 +39,10 @@ _internal/
 *.exe
 __pycache__/
 *.pyc
+
+# никогда не коммитить креды
+*.git-credentials
+.git-credentials
+Usersk1ra4.git-credentials
+git-tokens*
+*.token
