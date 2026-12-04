@@ -262,6 +262,12 @@
     const hasInitWm = ed.keepWatermark;
     const hasInitIntro = ed.keepIntro;
     const hasInitOutro = ed.keepOutro;
+    // Готовый MP4 уже содержит вшитые субтитры/хук: не накладываем второй HTML-слой,
+    // пока пользователь не начал менять оформление или текст субтитров.
+    const clipHasBurnedSubs = clip.status === "ready" && (clip.settings ? clip.settings.subtitles !== false : true);
+    const clipHasBurnedHook = clipHasBurnedSubs && (clip.settings ? clip.settings.show_hook !== false : true) && Boolean((clip.hook || "").trim());
+    ed.subOverlayVisible = !clipHasBurnedSubs;
+    ed.hookOverlayVisible = !clipHasBurnedHook;
 
     const modal = $("#modal");
     modal.classList.remove("hidden");
@@ -966,7 +972,9 @@
       }
 
       // Subtitle position & typography
-      subOverlay.style.display = ed.subtitles ? "block" : "none";
+      const showSubOverlay = Boolean(ed.subtitles && ed.subOverlayVisible);
+      subOverlay.style.display = showSubOverlay ? "block" : "none";
+      subOverlay.classList.toggle("preview-cover", Boolean(showSubOverlay && clipHasBurnedSubs));
       subOverlay.style.fontFamily = `"${fontCssFamily(ed.subFont)}", sans-serif`;
       subOverlay.style.fontWeight = "800";
       const vpW = vp.clientWidth || 290;
@@ -996,7 +1004,7 @@
         subInner.style.animation = "";
       }
 
-      hookOverlay.style.display = ed.subtitles && ed.showHook && ed.hook.trim() ? "block" : "none";
+      hookOverlay.style.display = (ed.subtitles && ed.showHook && ed.hook.trim() && ed.hookOverlayVisible) ? "block" : "none";
       hookOverlay.style.fontFamily = `"${fontCssFamily(ed.subFont)}", sans-serif`;
       hookOverlay.style.fontSize = `${Math.max(12, Math.round(pxSize * 0.85))}px`;
       hookOverlay.textContent = ed.uppercase ? ed.hook.toUpperCase() : ed.hook;
@@ -1335,7 +1343,7 @@
       if ($("#edSubsOn")) $("#edSubsOn").checked = ed.subtitles;
       applyVisualState(false);
     });
-    $("#edSubsOn")?.addEventListener("change", (e) => { ed.subtitles = e.target.checked; applyVisualState(false); });
+    $("#edSubsOn")?.addEventListener("change", (e) => { ed.subtitles = e.target.checked; if (ed.subtitles) { ed.subOverlayVisible = true; ed.hookOverlayVisible = true; } applyVisualState(false); });
     $("#edUpper")?.addEventListener("change", (e) => { ed.uppercase = e.target.checked; applyVisualState(false); });
     $("#edShowHook")?.addEventListener("change", (e) => { ed.showHook = e.target.checked; applyVisualState(false); });
     $("#edCutPauses")?.addEventListener("change", (e) => { ed.cutPauses = e.target.checked; });
