@@ -93,12 +93,16 @@ def detect_facecam(source: Path, start: float = 0.0, end: Optional[float] = None
     if not cap.isOpened():
         return None
     det, kind = _detector()
-    timestamps = [start + (end - start) * (i + 0.5) / samples for i in range(samples)]
+    moments = 8
+    rng = random.Random(7)
+    duration_span = max(1e-6, end - start)
+    timestamps = [start + duration_span * (i + 0.5 + rng.uniform(-0.12, 0.12)) / moments for i in range(moments)]
+    timestamps += [start + duration_span * rng.uniform(0.02, 0.98) for _ in range(rng.randint(2, 4))]
     width, height = int(info["width"]), int(info["height"])
     boxes: List[Tuple[float, float, float, float]] = []
     try:
         for ts in timestamps:
-            cap.set(cv2.CAP_PROP_POS_MSEC, ts * 1000.0)
+            cap.set(cv2.CAP_PROP_POS_MSEC, max(0.0, ts) * 1000.0)
             ok, frame = cap.read()
             if not ok:
                 continue
@@ -113,7 +117,8 @@ def detect_facecam(source: Path, start: float = 0.0, end: Optional[float] = None
     finally:
         cap.release()
 
-    if len(boxes) < max(3, samples * 0.35):
+    min_boxes = max(2, int(moments * 0.35))
+    if len(boxes) < min_boxes:
         return None
 
     # кластеризация по центру: камера стоит на месте, лица в игре гуляют
@@ -134,7 +139,7 @@ def detect_facecam(source: Path, start: float = 0.0, end: Optional[float] = None
     best_score = 0.0
     for cluster in clusters:
         items = cluster["items"]
-        if len(items) < max(3, samples * 0.4):
+        if len(items) < max(2, moments * 0.3):
             continue
         xs = [b[0] + b[2] / 2 for b in items]
         ys = [b[1] + b[3] / 2 for b in items]
@@ -146,15 +151,28 @@ def detect_facecam(source: Path, start: float = 0.0, end: Optional[float] = None
         ws = [b[2] for b in items]
         mean_w = sum(ws) / len(ws)
         std_w = (sum((x - mean_w) ** 2 for x in ws) / len(ws)) ** 0.5 / max(1.0, width)
-        coverage = len(items) / samples
+        coverage = len(items) / len(timestamps)
         # окно камеры: лицо одного размера и стоит на месте
         score = coverage * (1.0 - spread / 0.12) * (1.0 - min(1.0, std_w / 0.06))
         if score > best_score:
             best_score = score
             best = (cluster, coverage, spread)
 
+    moved = best is None
     if best is None:
-        return None
+        # Стример переносил окно камеры (боксы разъехались). Агрегируем устойчиво:
+        # медианный центр и медианный размер по всем наблюдениям → рамка всегда
+        # содержит вебку, даже если она двигалась по ходу стрима.
+        cxs = [b[0] + b[2] / 2 for b in boxes]
+        cys = [b[1] + b[3] / 2 for b in boxes]
+        ws = [b[2] for b in boxes]
+        hs = [b[3] for b in boxes]
+        mid = len(boxes) // 2
+        mcx, mcy = sorted(cxs)[mid], sorted(cys)[mid]
+        mw, mh = sorted(ws)[mid], sorted(hs)[mid]
+        mfx = max(0.0, mcx - mw / 2)
+        mfy = max(0.0, mcy - mh / 2)
+        best = ({"cx": mcx, "cy": mcy, "items": [(mfx, mfy, mw, mh)]}, len(boxes) / len(timestamps), 0.5)
 
     cluster, coverage, spread = best
     items = cluster["items"]
@@ -380,3 +398,5 @@ def build_filters(cam: Dict[str, Any], size: int, x: int, y: int, mask: Path,
         f"[_camr][_mask]alphamerge[_pip];"
         f"[_basem][_pip]overlay={x}:{y}:format=auto:shortest=1[base]"
     )
+
+import random
