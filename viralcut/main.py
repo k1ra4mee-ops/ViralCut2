@@ -1,0 +1,1922 @@
+"""FastAPI-приложение ViralCut."""
+from __future__ import annotations
+
+import asyncio
+import os
+import secrets
+import shutil
+import sys
+import time
+import traceback
+import urllib.parse
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from fastapi import FastAPI, Form, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import (agent, ai, assistant, balls_gen, bgm, bot_notify, cpu_limit, custom_fonts, db,
+               game_layer, gpu_pref, jobs, pipeline, profiles, render, resources,
+               settings as app_settings, system_stats, templates, transcribe, utils)
+from ._version import __version__
+from .config import ASSETS_DIR, DATA_DIR, PROJECTS_DIR, WEB_DIR, ffmpeg
+
+
+class ProjectIn(BaseModel):
+    url: str
+    options: Dict[str, Any] = {}
+    prepare_only: bool = False
+
+
+class LocalProjectIn(BaseModel):
+    path: str
+    options: Dict[str, Any] = {}
+
+
+class CleanupIn(BaseModel):
+    include_sources: bool = False
+
+
+class PipIn(BaseModel):
+    enabled: Optional[bool] = None
+    layout: Optional[str] = None
+    split_ratio: Optional[float] = None
+    content_fit: Optional[str] = None
+    cam: Optional[Dict[str, Any]] = None
+    cam_corner: Optional[str] = None
+    cam_share: Optional[float] = None
+    pos: Optional[List[float]] = None
+    size: Optional[float] = None
+    radius: Optional[int] = None
+
+
+class AssistantIn(BaseModel):
+    message: str
+    history: Optional[List[Dict[str, str]]] = None
+    project_id: Optional[str] = None
+
+
+class AdviceIn(BaseModel):
+    project_id: str
+    clip_id: Optional[str] = None
+
+
+class SettingsIn(BaseModel):
+    encoder: Optional[str] = None
+    download_dir: Optional[str] = None
+    clips_dir: Optional[str] = None
+    ask_folder: Optional[bool] = None
+    power: Optional[int] = Field(None, ge=0, le=100)
+    cpu_limit: Optional[int] = Field(None, ge=25, le=100)
+    gpu_preference: Optional[str] = None
+    ai_provider: Optional[str] = None
+    ai_base: Optional[str] = None
+    ai_model: Optional[str] = None
+    ai_key: Optional[str] = None
+    clear_ai_key: Optional[bool] = None
+    agent_mode: Optional[bool] = None
+    theme: Optional[str] = None
+    palette_a: Optional[str] = None
+    palette_b: Optional[str] = None
+    whisper_model: Optional[str] = None
+    render_quality: Optional[str] = None
+    perf_mode: Optional[bool] = None
+    banner_overlay: Optional[str] = None
+    default_profile_id: Optional[str] = None
+    tg_enabled: Optional[bool] = None
+    tg_token: Optional[str] = None
+    clear_tg_token: Optional[bool] = None
+    tg_allowed_users: Optional[str] = None
+    tg_chat_id: Optional[str] = None
+    dc_enabled: Optional[bool] = None
+    dc_token: Optional[str] = None
+    clear_dc_token: Optional[bool] = None
+    dc_channel_id: Optional[str] = None
+    dc_allowed_users: Optional[str] = None
+    yt_client_id: Optional[str] = None
+    yt_client_secret: Optional[str] = None
+    yt_refresh_token: Optional[str] = None
+    tt_client_key: Optional[str] = None
+    tt_client_secret: Optional[str] = None
+    tt_access_token: Optional[str] = None
+
+
+class ProfileIn(BaseModel):
+    name: str
+    config: Dict[str, Any] = Field(default_factory=dict)
+
+
+class ProfilePatchIn(BaseModel):
+    name: Optional[str] = None
+    config: Optional[Dict[str, Any]] = None
+
+
+class TemplateIn(BaseModel):
+    name: str
+    description: str = ""
+    category: str = "Свои"
+    author: str = "Пользователь"
+    tags: Optional[Any] = None
+    config: Dict[str, Any] = Field(default_factory=dict)
+
+
+class TemplateImportIn(BaseModel):
+    code: Optional[str] = None
+    payload: Optional[Dict[str, Any]] = None
+
+
+class TemplateApplyIn(BaseModel):
+    rerender: bool = False
+
+
+class GameClipPatchIn(BaseModel):
+    name: Optional[str] = None
+    tags: Optional[Any] = None
+    group: Optional[str] = None
+
+
+class BallGenIn(BaseModel):
+    name: Optional[str] = None
+    mode: str = "rings"
+    palette: str = "neon_cyber"
+    duration: int = Field(30, ge=2, le=90)
+    ring_count: int = Field(12, ge=5, le=20)
+    ball_count: int = Field(1, ge=1, le=5)
+    ball_size: int = Field(12, ge=8, le=24)
+    speed: float = Field(1.0, ge=0.5, le=2.0)
+    gravity: float = Field(1.0, ge=0.3, le=2.0)
+    gap_deg: int = Field(52, ge=30, le=85)
+    sound: bool = True
+    sound_reactive: bool = True
+    seed: int = Field(0, ge=0, le=999999)
+
+
+class BotTestIn(BaseModel):
+    platform: str
+
+
+class ProjectPatchIn(BaseModel):
+    title: str
+
+
+class UpdateSettingsIn(BaseModel):
+    enabled: bool = True
+
+
+class RetryIn(BaseModel):
+    force_hd: bool = False
+    prepare_only: bool = False
+
+
+class StartIn(BaseModel):
+    options: Dict[str, Any] = {}
+
+
+class ProbeIn(BaseModel):
+    url: str
+    cookies_browser: str = ""
+
+
+class StreamIn(BaseModel):
+    url: str
+    options: Dict[str, Any] = Field(default_factory=dict)
+
+
+class ClipEdit(BaseModel):
+    sub_free: Optional[List[float]] = None
+    text: Optional[str] = None
+    audio_track: Optional[int] = Field(None, ge=0)
+    start: Optional[float] = None
+    end: Optional[float] = None
+    hook: Optional[str] = None
+    title: Optional[str] = None
+    caption: Optional[str] = None
+    aspect: Optional[str] = None
+    mode: Optional[str] = None
+    subtitles: Optional[bool] = None
+    accent: Optional[str] = None
+    uppercase: Optional[bool] = None
+    show_hook: Optional[bool] = None
+    sub_size: Optional[int] = None
+    sub_font: Optional[str] = None
+    sub_position: Optional[str] = None
+    sub_offset: Optional[int] = None
+    sub_speed: Optional[str] = None
+    sub_anim: Optional[str] = None
+    sub_style: Optional[str] = None
+    sub_outline: Optional[bool] = None
+    sub_outline_width: Optional[int] = None
+    sub_outline_color: Optional[str] = None
+    game_layer: Optional[Dict[str, Any]] = None
+    watermark: Optional[Dict[str, Any]] = None
+    intro_asset_id: Optional[str] = None
+    outro_asset_id: Optional[str] = None
+    bgm: Optional[Dict[str, Any]] = None
+    punch_in_zoom: Optional[bool] = None
+    auto_dual_split: Optional[bool] = None
+    cut_pauses: Optional[bool] = None
+    speed: Optional[float] = None
+    loudnorm: Optional[bool] = None
+    auto_generate_per_clip: Optional[bool] = None
+    generator_mode: Optional[str] = None
+    banner_overlay: Optional[str] = None
+    banner_start: Optional[float] = None
+    banner_hold: Optional[float] = None
+    banner_fade: Optional[float] = None
+    banner_bottom: Optional[int] = None
+
+
+# Лимиты загрузки: интерфейс проверяет 4 ГБ, но сервер обязан проверять сам.
+ALLOWED_UPLOAD_SUFFIXES = {
+    ".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi", ".ts", ".mts", ".m2ts",
+    ".mp3", ".m4a", ".wav", ".aac", ".ogg", ".flac",
+}
+# Локальная нарезка не должна упираться в 4 ГБ: длинные записи бывают по 20–50 ГБ.
+# Предел настраивается, по умолчанию 64 ГБ; места на диске всё равно нужно вдвое
+# больше (исходник + дорожки).
+MAX_UPLOAD_BYTES = int(float(os.environ.get("VIRALCUT_MAX_UPLOAD_GB", "64")) * 1024 ** 3)
+MAX_FONT_BYTES = 24 * 1024 * 1024
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """Побочные эффекты старта — здесь, а не на импорте модуля."""
+    db.init_db()
+    db.reset_stale_jobs()
+    custom_fonts.sync()
+    # жёсткий потолок загрузки процессора: включается один раз на процесс
+    try:
+        cpu_limit.apply()
+    except Exception:  # noqa: BLE001 — лимит не должен мешать запуску
+        traceback.print_exc()
+    # пробный кадр GPU — в фоне: /api/health не должен ждать энкодер
+    import threading as _threading
+
+    _threading.Thread(target=render.hw_encoder, name="hw-probe", daemon=True).start()
+    try:
+        bot_notify.start_bots()
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+    try:
+        yield
+    finally:
+        try:
+            bot_notify.stop_bots()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+# CORS не нужен: страница отдаётся с того же origin, что и API. Без него чужая
+# вкладка в браузере не может дёргать локальный сервер (SSRF/забивка диска).
+app = FastAPI(title="KrlzCut", version=__version__, lifespan=_lifespan)
+
+_SESSION_TOKEN = secrets.token_hex(24)
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1", "testserver"}
+_MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def _extract_hostname(raw_host: str) -> str:
+    host = (raw_host or "").strip().lower()
+    if not host:
+        return ""
+    if host.startswith("["):
+        end = host.find("]")
+        return host[1:end] if end != -1 else host
+    return host.split(":", 1)[0]
+
+
+@app.middleware("http")
+async def _security_guard(request, call_next):
+    """Защита локального сервера от DNS rebinding и межсайтовых запросов (CSRF)."""
+    host_hdr = request.headers.get("host", "")
+    hostname = _extract_hostname(host_hdr)
+    if not hostname or hostname not in _LOOPBACK_HOSTS:
+        return JSONResponse({"detail": "Недопустимый заголовок Host"}, status_code=403)
+
+    if request.method.upper() in _MUTATING_METHODS:
+        if request.headers.get("sec-fetch-site", "").strip().lower() == "cross-site":
+            return JSONResponse({"detail": "Межсайтовые запросы запрещены"}, status_code=403)
+        origin = request.headers.get("origin", "").strip()
+        if origin:
+            orig_host = (urllib.parse.urlparse(origin).hostname or "").lower()
+            if orig_host not in _LOOPBACK_HOSTS:
+                return JSONResponse({"detail": "Недопустимый источник запроса (Origin)"}, status_code=403)
+        if request.url.path.startswith("/api/"):
+            provided = request.headers.get("x-krlz-token", "").strip()
+            if not provided or not secrets.compare_digest(provided, _SESSION_TOKEN):
+                return JSONResponse({"detail": "Недействительный токен сессии"}, status_code=403)
+
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith(("/fonts/", "/userfonts/", "/static/")):
+        # index/JS должны перепроверяться: иначе после обновления WebView2
+        # поднимает старый закешированный app.js и экран остаётся пустым
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return response
+
+
+def _clean_clip_edit(body: ClipEdit) -> Dict[str, Any]:
+    """Проверяет правку клипа до постановки в очередь: 400 вместо «клип упал».
+
+    Раньше значения уезжали в фоновую задачу, и клип молча переходил в error.
+    """
+    from . import render, subtitles
+
+    raw_dump = body.model_dump()
+    nullable_keys = {"game_layer", "sub_free", "watermark", "bgm"}
+    data = {
+        k: v for k, v in raw_dump.items()
+        if v is not None or (k in nullable_keys and k in body.model_fields_set)
+    }
+    if "aspect" in data and data["aspect"] not in render.ASPECTS:
+        raise HTTPException(400, "Неизвестный формат кадра")
+    if "mode" in data and data["mode"] not in ("auto", "blur", "crop"):
+        raise HTTPException(400, "Неизвестный режим кадрирования")
+    if "generator_mode" in data and data["generator_mode"] not in ("", None) and data["generator_mode"] not in balls_gen.MODES:
+        raise HTTPException(400, f"Неизвестный режим генератора. Доступны: {', '.join(balls_gen.MODES)}")
+    if "accent" in data and not subtitles.is_valid_color(data["accent"]):
+        raise HTTPException(400, "Неизвестный цвет акцента")
+    if data.get("sub_free"):
+        try:
+            x, y = (float(v) for v in data["sub_free"][:2])
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Неверная позиция субтитров") from None
+        data["sub_free"] = [min(1.0, max(0.0, x)), min(1.0, max(0.0, y))]
+    if data.get("sub_position") == "center":
+        data["sub_position"] = "middle"
+    if "sub_position" in data and data["sub_position"] not in subtitles.POSITIONS:
+        raise HTTPException(400, "Неизвестное положение субтитров")
+    if "sub_speed" in data and data["sub_speed"] not in subtitles.SPEEDS:
+        raise HTTPException(400, "Неизвестная скорость субтитров")
+    if "sub_anim" in data and data["sub_anim"] not in subtitles.ANIMATIONS:
+        raise HTTPException(400, "Неизвестная анимация субтитров")
+    if "sub_style" in data and data["sub_style"] not in subtitles.SUB_STYLES:
+        raise HTTPException(400, "Неизвестный стиль субтитров")
+    if "sub_outline_width" in data:
+        try:
+            data["sub_outline_width"] = max(0, min(14, int(data["sub_outline_width"])))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Некорректная толщина обводки") from None
+    if "sub_outline_color" in data and not subtitles.is_valid_color(data["sub_outline_color"]):
+        raise HTTPException(400, "Неизвестный цвет обводки")
+    if "game_layer" in data:
+        data["game_layer"] = game_layer.normalize_config(data["game_layer"])
+    if "pip" in data:
+        from . import pip as _pip
+
+        data["pip"] = _pip.normalize_pip_config(data["pip"]) if isinstance(data["pip"], dict) else False
+    if "auto_stream_split" in data:
+        data["auto_stream_split"] = bool(data["auto_stream_split"])
+    if "watermark" in data:
+        data["watermark"] = profiles.normalize_watermark(data["watermark"])
+    if "bgm" in data:
+        data["bgm"] = bgm.normalize_config(data["bgm"])
+    if "speed" in data:
+        try:
+            data["speed"] = round(max(0.8, min(1.5, float(data["speed"]))), 2)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Некорректная скорость клипа (0.8–1.5)") from None
+    if "loudnorm" in data:
+        data["loudnorm"] = bool(data["loudnorm"])
+    if "sub_font" in data and not subtitles.font_exists(data["sub_font"]):
+        raise HTTPException(400, "Шрифт не найден")
+    if "sub_size" in data:
+        try:
+            data["sub_size"] = max(70, min(180, int(data["sub_size"])))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Некорректный размер субтитров") from None
+    if "sub_offset" in data:
+        try:
+            data["sub_offset"] = max(-120, min(180, int(data["sub_offset"])))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Некорректное смещение субтитров") from None
+    if "text" in data:
+        data["text"] = str(data["text"] or "").strip()[:4000]
+    for key in ("start", "end"):
+        if key in data:
+            try:
+                data[key] = max(0.0, float(data[key]))
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Некорректные границы клипа") from None
+    return data
+
+
+@app.get("/api/health")
+def health() -> Dict[str, Any]:
+    """Готовность приложения: эндпоинт дёргает и интерфейс, и smoke-тесты.
+
+    Пути к ffmpeg/ffprobe и версия нужны, чтобы по одному ответу понять, что
+    за сборка запущена и чем она собрана (важно для тестовых Windows-сборок).
+    """
+    from . import config as app_config
+
+    ok_ffmpeg = True
+    binary = ""
+    try:
+        binary = ffmpeg()
+    except Exception:
+        ok_ffmpeg = False
+    try:
+        probe = app_config.ffprobe() or ""
+    except Exception:  # noqa: BLE001
+        probe = ""
+    return {
+        "ok": ok_ffmpeg,
+        "version": __version__,
+        "platform": sys.platform,
+        "frozen": bool(getattr(sys, "frozen", False)),
+        "ffmpeg": ok_ffmpeg,
+        "ffmpeg_path": binary,
+        "ffprobe": probe,
+        "whisper": transcribe.model_available(),
+        "whisper_cuda": transcribe._cuda_available(),
+        "model": transcribe.model_cached(),
+        # диагностика рендера: только из кэша, чтобы не тормозить интерфейс
+        # пробным кадром GPU (на Windows без NVENC это секунды ожидания)
+        "hw": render.hw_cached(),
+        "limits": resources.summary(),
+        "cpu_cap": cpu_limit.status(),
+        "projects": db.count_projects(),
+        "max_upload_bytes": MAX_UPLOAD_BYTES,
+    }
+
+
+class ManualClipIn(BaseModel):
+    start: str
+    end: str
+    trim_silence: bool = True
+
+
+@app.post("/api/projects/{pid}/clips")
+def project_add_clip(pid: str, body: ManualClipIn) -> Dict[str, Any]:
+    """Клип по таймкоду: пользователь сам указывает начало и конец."""
+    start = pipeline.parse_timecode(body.start)
+    end = pipeline.parse_timecode(body.end)
+    if start is None or end is None:
+        raise HTTPException(400, "Время в формате мм:сс или секунды")
+    if end <= start:
+        raise HTTPException(400, "Конец должен быть позже начала")
+    try:
+        return pipeline.add_manual_clip(pid, start, end, body.trim_silence)
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/projects/{pid}/audio")
+def project_audio(pid: str) -> Dict[str, Any]:
+    """Звуковые дорожки исходника: язык, название, каналы."""
+    project = db.get_project(pid)
+    if not project or not project.get("source"):
+        return {"tracks": [], "selected": 0}
+    tracks = utils.audio_tracks(Path(project["source"]))
+    return {"tracks": tracks, "selected": int((project.get("options") or {}).get("audio_track") or 0)}
+
+
+@app.post("/api/projects/{pid}/audio")
+def project_audio_set(pid: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    project = db.get_project(pid)
+    if not project:
+        raise HTTPException(404, "Проект не найден")
+    try:
+        track = max(0, int(body.get("index") or 0))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Неверная дорожка") from None
+    source = project.get("source")
+    if not source or track >= len(utils.audio_tracks(Path(source))):
+        raise HTTPException(400, "Выбранная аудиодорожка отсутствует в исходнике")
+    options = dict(project.get("options") or {})
+    options["audio_track"] = track
+    db.update_project(pid, options=options)
+    return {"selected": track}
+
+
+@app.get("/api/projects/{pid}/pip")
+def project_pip(pid: str) -> Dict[str, Any]:
+    project = db.get_project(pid)
+    if not project:
+        raise HTTPException(404, "Проект не найден")
+    return {"pip": (project.get("options") or {}).get("pip") or {}}
+
+
+@app.post("/api/projects/{pid}/pip")
+def project_pip_set(pid: str, body: PipIn) -> Dict[str, Any]:
+    project = db.get_project(pid)
+    if not project:
+        raise HTTPException(404, "Проект не найден")
+    options = dict(project.get("options") or {})
+    current = dict(options.get("pip") or {})
+    if body.enabled is not None:
+        current["enabled"] = body.enabled
+    if body.layout in ("split_top", "overlay"):
+        current["layout"] = body.layout
+    if body.split_ratio is not None:
+        current["split_ratio"] = round(max(0.28, min(0.55, float(body.split_ratio))), 2)
+    if body.content_fit in ("cover", "blur"):
+        current["content_fit"] = body.content_fit
+    if body.cam:
+        try:
+            cam_clean: Dict[str, Any] = {k: int(body.cam[k]) for k in ("x", "y", "w", "h")}
+            if cam_clean["w"] <= 0 or cam_clean["h"] <= 0 or cam_clean["x"] < 0 or cam_clean["y"] < 0:
+                raise ValueError("invalid cam rect")
+            if isinstance(body.cam.get("source"), (list, tuple)) and len(body.cam["source"]) >= 2:
+                cam_clean["source"] = [int(body.cam["source"][0]), int(body.cam["source"][1])]
+            if body.cam.get("corner"):
+                cam_clean["corner"] = str(body.cam["corner"])
+            current["cam"] = cam_clean
+        except (KeyError, TypeError, ValueError):
+            raise HTTPException(400, "Неверные координаты камеры")
+    if body.cam_corner in ("top-left", "top-right", "bottom-left", "bottom-right"):
+        current["cam_corner"] = body.cam_corner
+        current.pop("cam", None)
+    if body.cam_share is not None:
+        current["cam_share"] = max(0.15, min(0.45, float(body.cam_share)))
+    if body.pos is not None:
+        if len(body.pos) < 2:
+            raise HTTPException(400, "Неверная позиция окна камеры")
+        current["pos"] = [max(0.0, min(1.0, float(body.pos[0]))), max(0.0, min(1.0, float(body.pos[1])))]
+    if body.size is not None:
+        current["size"] = max(0.12, min(0.45, float(body.size)))
+    if body.radius is not None:
+        current["radius"] = max(0, min(60, int(body.radius)))
+    options["pip"] = current
+    db.update_project(pid, options=options)
+    return {"pip": current}
+
+
+@app.post("/api/projects/{pid}/pip/detect")
+def project_pip_detect(pid: str) -> Dict[str, Any]:
+    """Автоматически находит окно камеры стримера на исходнике проекта."""
+    try:
+        return pipeline.detect_project_pip(pid)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/storage")
+def storage_get() -> Dict[str, Any]:
+    """Статистика занятого места в папке данных ViralCut."""
+    return pipeline.storage_stats()
+
+
+@app.post("/api/storage/cleanup")
+def storage_cleanup(body: CleanupIn = CleanupIn()) -> Dict[str, Any]:
+    """Очистка временных файлов, кэша и (опционально) исходников готовых проектов."""
+    return pipeline.cleanup_storage(include_sources=body.include_sources)
+
+
+@app.get("/api/projects/{pid}/frame.jpg")
+def project_frame(pid: str, t: float = 0.0, width: int = 900) -> FileResponse:
+    import math
+
+    project = db.get_project(pid)
+    if not project or not project.get("source"):
+        raise HTTPException(404, "Кадр недоступен")
+    if not math.isfinite(t) or t < 0:
+        t = 0.0
+    width = max(64, min(1920, int(width)))
+    workdir = PROJECTS_DIR / pid
+    out = workdir / f"frame_{int(t)}_{width}.jpg"
+    if not out.exists():
+        tmp = workdir / f".frame_{int(t)}_{width}_{os.urandom(3).hex()}.jpg"
+        try:
+            render.snapshot(Path(project["source"]), tmp, t=t, width=width)
+            tmp.replace(out)
+        except Exception as exc:  # noqa: BLE001
+            tmp.unlink(missing_ok=True)
+            if not out.exists():
+                raise HTTPException(500, f"Не удалось получить кадр: {exc}")
+    return FileResponse(out, media_type="image/jpeg")
+
+
+@app.get("/api/settings")
+def settings_get() -> Dict[str, Any]:
+    from . import settings as app_settings
+
+    data = app_settings.public(app_settings.get())
+    data["hw_available"] = render.hw_encoder()
+    data["limits"] = resources.summary()
+    data["cpu_cap"] = cpu_limit.status()
+    data["ai"] = ai.status()
+    try:
+        from . import system_stats
+
+        data["gpus"] = system_stats.adapters()
+    except Exception:  # noqa: BLE001 — список карт не критичен для настроек
+        data["gpus"] = {"list": [], "picked": "", "discrete": ""}
+    return data
+
+
+@app.post("/api/settings")
+def settings_set(body: SettingsIn) -> Dict[str, Any]:
+    from . import settings as app_settings
+
+    patch = {k: v for k, v in body.model_dump().items() if v is not None}
+    try:
+        data = app_settings.update(patch)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    # новый уровень мощности применяется сразу: шлагбаум рендеров читает его
+    # из настроек на каждой задаче, а кэш сбрасываем, чтобы не ждать секунду
+    resources.invalidate()
+    # новый потолок CPU и выбор видеокарты применяем сразу
+    try:
+        cpu_limit.apply()
+        gpu_pref.apply()
+        if "encoder" in patch or "gpu_preference" in patch:
+            render.reset_hw_encoder()
+        if any(k.startswith(("tg_", "dc_", "clear_tg_", "clear_dc_")) for k in patch):
+            import threading as _threading
+
+            _threading.Thread(target=bot_notify.restart_bots, name="bots-restart", daemon=True).start()
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+    data = app_settings.public(data)
+    data["limits"] = resources.summary()
+    data["cpu_cap"] = cpu_limit.status()
+    data["ai"] = ai.status()
+    data["hw_available"] = render.hw_encoder()
+    if sys.platform == "win32" and data["encoder"] == "gpu" and not data["hw_available"]:
+        data["encoder_warning"] = "Аппаратный кодировщик недоступен. Клипы будут кодироваться на процессоре."
+    return data
+
+
+@app.get("/api/ai")
+def ai_status() -> Dict[str, Any]:
+    """Провайдер, модель и есть ли ключ (сам ключ не отдаём)."""
+    return ai.status()
+
+
+@app.get("/api/publish/settings")
+def publish_settings_get() -> Dict[str, Any]:
+    from . import publish as publish_mod
+
+    return publish_mod.get_publish_settings()
+
+
+@app.post("/api/publish/youtube-auth-url")
+def publish_youtube_auth_url() -> Dict[str, Any]:
+    from . import publish as publish_mod
+
+    return {"ok": True, "url": publish_mod.yt_oauth_authorize_url()}
+
+
+@app.post("/api/publish/tiktok-open-auth")
+def publish_tiktok_open_auth() -> Dict[str, Any]:
+    from . import publish as publish_mod
+
+    return publish_mod.tt_open_browser_auth()
+
+
+@app.post("/api/publish/tiktok-curl-flow")
+def publish_tiktok_curl_flow(body: Dict[str, Any]) -> Dict[str, Any]:
+    from . import publish as publish_mod
+
+    file_path = str(body.get("file") or "")
+    caption = str(body.get("caption") or "")
+    if not file_path:
+        raise HTTPException(400, "Укажите file")
+    return publish_mod.tt_curl_flow(file_path, caption=caption)
+
+
+@app.post("/api/publish/youtube-upload")
+def publish_youtube_upload(body: Dict[str, Any]) -> Dict[str, Any]:
+    from . import publish as publish_mod
+
+    file_path = str(body.get("file") or "")
+    if not file_path:
+        raise HTTPException(400, "Укажите file")
+    return publish_mod.yt_upload(
+        file_path,
+        title=str(body.get("title") or ""),
+        description=str(body.get("description") or ""),
+        privacy=str(body.get("privacy") or "public"),
+        tags=[t.strip() for t in str(body.get("tags") or "").split(",") if t.strip()],
+    )
+
+
+def _assistant_context(project_id: Optional[str] = None) -> Dict[str, Any]:
+    """Факты о приложении для помощника: что настроено и что происходит."""
+    from . import system_stats
+
+    gpu_name = ""
+    try:
+        gpu_info = system_stats.gpu()
+        gpu_name = str(gpu_info.get("name") or "")
+    except Exception:  # noqa: BLE001
+        gpu_name = ""
+    context: Dict[str, Any] = {
+        "version": __version__,
+        "platform": sys.platform,
+        "ai": ai.status(),
+        "limits": resources.summary(),
+        "gpu": gpu_name,
+        "hw": render.hw_cached(),
+        "model_cached": transcribe.model_cached(),
+    }
+    if project_id:
+        project = db.get_project(project_id)
+        if project:
+            clips = db.list_clips(project_id)
+            context["project"] = {
+                "id": project.get("id"),
+                "status": project.get("status"),
+                "language": project.get("language"),
+                "clips": len(clips),
+                "clip_index": assistant.clip_index(clips),
+            }
+    return context
+
+
+@app.get("/api/assistant")
+def assistant_start(project_id: Optional[str] = None) -> Dict[str, Any]:
+    """Приветствие и подсказки: помощник открывается сразу с делом."""
+    context = _assistant_context(project_id)
+    return {
+        "welcome": assistant.welcome(context),
+        "suggestions": assistant.suggestions(),
+        "configured": bool(context["ai"].get("configured")),
+        "sections": [{"key": s["key"], "title": s["title"]} for s in assistant.SECTIONS],
+    }
+
+
+@app.post("/api/assistant")
+def assistant_ask(body: AssistantIn) -> Dict[str, Any]:
+    """Помощник или агент: в агент-режиме задание выполняется по шагам."""
+    context = _assistant_context(body.project_id)
+    if bool(app_settings.get().get("agent_mode")):
+        return agent.run(body.message, context, body.history)
+    return assistant.ask(body.message, context, body.history)
+
+
+@app.post("/api/agent")
+def agent_run(body: AssistantIn) -> Dict[str, Any]:
+    """Явный запуск агента: несколько шагов до результата."""
+    context = _assistant_context(body.project_id)
+    return agent.run(body.message, context, body.history)
+
+
+@app.get("/api/download/check")
+def download_check(url: str, browser: Optional[str] = None) -> Dict[str, Any]:
+    """Диагностика загрузки: какие клиенты отвечают и с каким качеством."""
+    from . import downloader as downloader_module
+
+    if not url.strip():
+        raise HTTPException(400, "Нужна ссылка")
+    try:
+        return downloader_module.inspect_url(url.strip(), browser or None)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, str(exc)[:300]) from exc
+
+
+@app.get("/api/download/engines")
+def download_engines() -> Dict[str, Any]:
+    """Какие движки загрузки доступны: встроенный и запасной бинарник."""
+    from . import ytdlp_bin
+    from . import downloader as downloader_module
+    import yt_dlp
+
+    return {"ytdlp": getattr(yt_dlp.version, "__version__", ""),
+            "binary": ytdlp_bin.status(),
+            "pot": bool(os.environ.get("VIRALCUT_POT_URL")),
+            "ffmpeg_ready": downloader_module.ytdlp_ffmpeg_ready()}
+
+
+@app.get("/api/ai/local")
+def ai_local(base: Optional[str] = None) -> Dict[str, Any]:
+    """Проверяет, есть ли локальный OpenAI-совместимый сервер (Ollama, LM Studio)."""
+    return ai.local_server(base)
+
+
+@app.get("/api/ai/models")
+def ai_models(force: bool = False, provider: Optional[str] = None,
+              base_url: Optional[str] = None) -> Dict[str, Any]:
+    """Список моделей провайдера — для выпадающего списка в настройках."""
+    try:
+        return ai.models(force=force, provider=provider, base_url=base_url)
+    except ai.AIError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/ai/advice")
+def ai_advice(body: AdviceIn) -> Dict[str, Any]:
+    """Совет по проекту или конкретному клипу — по кнопке в интерфейсе."""
+    project = db.get_project(body.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Проект не найден")
+    clip = None
+    if body.clip_id:
+        clip = db.get_clip(body.clip_id)
+        if not clip or clip.get("project_id") != body.project_id:
+            raise HTTPException(status_code=404, detail="Клип не найден")
+    clips = db.list_clips(body.project_id)
+    if clip is None and clips:
+        # без выбранного клипа советуем по самому сильному по оценке
+        clip = max(clips, key=lambda item: float(item.get("score") or 0.0))
+    payload: Dict[str, Any] = {
+        "title": project.get("title"),
+        "language": project.get("language"),
+        "duration": project.get("duration"),
+        "clips": [{"start": c.get("start"), "end": c.get("end"),
+                   "score": c.get("score")} for c in clips],
+    }
+    try:
+        return ai.advice(payload, clip)
+    except ai.AIError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/system")
+def system_state() -> Dict[str, Any]:
+    """Нагрузка машины для виджета: CPU, память, видеокарта."""
+    from . import system_stats
+
+    data = system_stats.snapshot({
+        "hw": render.hw_cached(),
+        "limits": resources.summary(),
+        "encoder_fallback": render.cpu_fallback_notice(),
+        "whisper_model": transcribe.active_model_key(),
+        "whisper_cuda": transcribe._cuda_available(),
+    })
+    data["job"] = system_stats.active_job(db.list_projects(10))
+    return data
+
+
+@app.post("/api/system/benchmark")
+async def system_benchmark() -> Dict[str, Any]:
+    """Быстрый бенчмарк энкодеров (5с 1080×1920): CPU против доступного GPU."""
+    try:
+        return await asyncio.to_thread(render.benchmark_encoders)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, f"Не удалось выполнить бенчмарк: {str(exc)[:220]}") from exc
+
+
+@app.get("/api/whisper/models")
+def whisper_models_get() -> Dict[str, Any]:
+    """Список локальных моделей Whisper и их статус загрузки."""
+    return transcribe.models_status()
+
+
+@app.post("/api/whisper/models/{key}/download")
+def whisper_model_download(key: str) -> Dict[str, Any]:
+    try:
+        return transcribe.download_model_async(key)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/whisper/models/{key}/select")
+def whisper_model_select(key: str) -> Dict[str, Any]:
+    try:
+        return transcribe.select_model(key)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.delete("/api/whisper/models/{key}")
+def whisper_model_delete(key: str) -> Dict[str, Any]:
+    try:
+        return transcribe.delete_model(key)
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/game-clips")
+def game_clips_list(group: Optional[str] = None) -> Dict[str, Any]:
+    """Ролики слоя игры, разделённые на 3 группы: Шарики (`balls`), Видео (`video`), Мои (`custom`)."""
+    return {
+        "clips": game_layer.list_clips(group=group),
+        "presets": list(game_layer.SPLIT_PRESETS),
+        "groups": [
+            {"id": gid, "label": game_layer.GROUP_LABELS[gid]}
+            for gid in game_layer.GROUPS
+        ],
+        "ball_presets": balls_gen.PRESETS,
+        "ball_modes": [
+            {"id": m, "label": balls_gen.MODE_LABELS[m]}
+            for m in balls_gen.MODES
+        ],
+        "ball_palettes": [
+            {"id": p, "label": balls_gen.PALETTE_LABELS[p]}
+            for p in balls_gen.PALETTES
+        ],
+    }
+
+
+@app.post("/api/game-clips")
+async def game_clips_upload(
+    file: UploadFile = File(...),
+    group: str = Form("custom"),
+    tags: str = Form(""),
+) -> Dict[str, Any]:
+    if not file.filename:
+        raise HTTPException(400, "Файл не выбран")
+    suffix = Path(file.filename).suffix.lower() or ".mp4"
+    if suffix not in game_layer.ALLOWED_SUFFIXES:
+        raise HTTPException(400, f"Формат {suffix} не поддерживается для слоя игры")
+    game_layer.GAME_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = game_layer.GAME_DIR / f".upload_{uuid.uuid4().hex[:8]}{suffix}"
+    written = 0
+    try:
+        with open(tmp, "wb") as fh:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > game_layer.MAX_BYTES:
+                    raise HTTPException(413, "Ролик слоя игры больше 2 ГБ")
+                fh.write(chunk)
+        return game_layer.add_clip(
+            file.filename,
+            tmp,
+            tags=tags or None,
+            group=game_layer.normalize_group(group, default="custom"),
+        )
+    except HTTPException:
+        tmp.unlink(missing_ok=True)
+        raise
+    except ValueError as exc:
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(400, f"Не удалось загрузить ролик: {str(exc)[:200]}") from exc
+
+
+@app.post("/api/game-clips/generate-balls")
+async def game_clips_generate_balls(body: BallGenIn) -> Dict[str, Any]:
+    """Генерирует новое видео «Шарики» по параметрам и добавляет его в группу `balls`."""
+    try:
+        return await asyncio.to_thread(game_layer.generate_ball_clip, body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(500, f"Не удалось сгенерировать видео шариков: {str(exc)[:220]}") from exc
+
+
+@app.delete("/api/game-clips/{gid}")
+def game_clips_delete(gid: str) -> Dict[str, Any]:
+    try:
+        if not game_layer.delete_clip(gid):
+            raise HTTPException(404, "Ролик не найден")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"ok": True}
+
+
+_GAME_MIME = {
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".mkv": "video/x-matroska",
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+}
+
+
+@app.get("/api/game-clips/{gid}/video")
+def game_clip_video(gid: str) -> FileResponse:
+    path = game_layer.resolve_path(gid)
+    if not path or not path.is_file():
+        raise HTTPException(404, "Ролик слоя игры недоступен")
+    media_type = _GAME_MIME.get(path.suffix.lower(), "video/mp4")
+    return FileResponse(path, media_type=media_type)
+
+
+@app.patch("/api/game-clips/{gid}")
+def game_clip_patch(gid: str, body: GameClipPatchIn) -> Dict[str, Any]:
+    updated = game_layer.update_clip(gid, name=body.name, tags=body.tags, group=body.group)
+    if not updated:
+        raise HTTPException(404, "Пользовательский ролик слоя игры не найден")
+    return updated
+
+
+# --- Brand Kits (Profiles) & Brand Assets ------------------------------------
+
+@app.get("/api/profiles")
+def profiles_list() -> Dict[str, Any]:
+    return {"profiles": profiles.list_profiles()}
+
+
+@app.post("/api/profiles")
+def profiles_create(body: ProfileIn) -> Dict[str, Any]:
+    try:
+        return profiles.create_profile(body.name, body.config)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.patch("/api/profiles/{profile_id}")
+def profiles_patch(profile_id: str, body: ProfilePatchIn) -> Dict[str, Any]:
+    updated = profiles.update_profile(profile_id, name=body.name, config=body.config)
+    if not updated:
+        raise HTTPException(404, "Профиль (Brand Kit) не найден")
+    return updated
+
+
+@app.delete("/api/profiles/{profile_id}")
+def profiles_delete(profile_id: str) -> Dict[str, Any]:
+    if not profiles.delete_profile(profile_id):
+        raise HTTPException(404, "Профиль (Brand Kit) не найден")
+    return {"ok": True}
+
+
+# --- Templates (Готовые, Свои, Экспорт/Импорт и Обмен) -----------------------
+
+@app.get("/api/templates")
+def templates_list(category: Optional[str] = None, q: Optional[str] = None) -> Dict[str, Any]:
+    return {
+        "templates": templates.list_templates(category=category, query=q),
+        "categories": list(templates.CATEGORIES),
+    }
+
+
+@app.post("/api/templates")
+def templates_create(body: TemplateIn) -> Dict[str, Any]:
+    try:
+        created = templates.create_template(
+            body.name,
+            body.config,
+            description=body.description,
+            category=body.category,
+            author=body.author,
+            tags=body.tags,
+        )
+        share = templates.encode_share_code(created["id"])
+        created["share_code"] = share["code"]
+        return created
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/templates/{tid}/share")
+def templates_share(tid: str) -> Dict[str, Any]:
+    try:
+        return templates.encode_share_code(tid)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.post("/api/templates/import")
+def templates_import(body: TemplateImportIn) -> Dict[str, Any]:
+    raw = body.payload if body.payload is not None else (body.code or "")
+    try:
+        imported = templates.import_template(raw)
+        share = templates.encode_share_code(imported["id"])
+        imported["share_code"] = share["code"]
+        return imported
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/projects/{pid}/apply-template/{tid}")
+def templates_apply_project(pid: str, tid: str, body: Optional[TemplateApplyIn] = None) -> Dict[str, Any]:
+    try:
+        return templates.apply_to_project(tid, pid, rerender=bool(body and body.rerender))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.delete("/api/templates/{tid}")
+def templates_delete(tid: str) -> Dict[str, Any]:
+    try:
+        if not templates.delete_template(tid):
+            raise HTTPException(404, "Шаблон не найден")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"ok": True}
+
+
+@app.get("/api/brand-assets")
+def brand_assets_list(kind: Optional[str] = None) -> Dict[str, Any]:
+    return {"assets": profiles.list_assets(kind=kind)}
+
+
+@app.post("/api/brand-assets")
+async def brand_assets_upload(
+    kind: str = Form(...),
+    name: str = Form(""),
+    file: UploadFile = File(...),
+) -> Dict[str, Any]:
+    k = str(kind or "").strip().lower()
+    if k not in ("watermark", "intro", "outro"):
+        raise HTTPException(400, "Тип ассета должен быть watermark, intro или outro")
+    suffix = Path(file.filename or "").suffix.lower()
+    if k == "watermark" and suffix not in profiles.WATERMARK_SUFFIXES:
+        raise HTTPException(400, "Для водяного знака поддерживаются только PNG и WebP")
+    if k in ("intro", "outro") and suffix not in profiles.BUMPER_SUFFIXES:
+        raise HTTPException(400, "Для интро/аутро поддерживаются MP4, MOV и WebM")
+    profiles.BRAND_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = profiles.BRAND_ASSETS_DIR / f".upload-{uuid.uuid4().hex[:8]}{suffix}"
+    limit = profiles.MAX_WATERMARK_BYTES if k == "watermark" else profiles.MAX_BUMPER_BYTES
+    written = 0
+    try:
+        with tmp.open("wb") as out:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > limit:
+                    raise HTTPException(413, "Файл превышает допустимый размер")
+                out.write(chunk)
+        return profiles.add_asset(k, file.filename or f"asset{suffix}", tmp, name=name or None)
+    except HTTPException:
+        tmp.unlink(missing_ok=True)
+        raise
+    except (ValueError, utils.MediaError) as exc:
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(400, f"Не удалось загрузить брендовый ассет: {str(exc)[:200]}") from exc
+
+
+_ASSET_MIME = {
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
+}
+
+
+@app.get("/api/brand-assets/{aid}/file")
+def brand_asset_file(aid: str) -> FileResponse:
+    path = profiles.resolve_asset(aid)
+    if not path or not path.is_file():
+        raise HTTPException(404, "Брендовый ассет не найден")
+    return FileResponse(path, media_type=_ASSET_MIME.get(path.suffix.lower(), "application/octet-stream"))
+
+
+@app.delete("/api/brand-assets/{aid}")
+def brand_asset_delete(aid: str) -> Dict[str, Any]:
+    if not profiles.delete_asset(aid):
+        raise HTTPException(404, "Брендовый ассет не найден")
+    return {"ok": True}
+
+
+# --- BGM Library -------------------------------------------------------------
+
+@app.get("/api/bgm")
+def bgm_list() -> Dict[str, Any]:
+    return {"tracks": bgm.list_tracks()}
+
+
+@app.post("/api/bgm")
+async def bgm_upload(file: UploadFile = File(...), name: str = Form("")) -> Dict[str, Any]:
+    suffix = Path(file.filename or "track.mp3").suffix.lower()
+    if suffix not in bgm.ALLOWED_SUFFIXES:
+        raise HTTPException(400, f"Формат {suffix or '?'} не поддерживается для BGM")
+    bgm.BGM_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = bgm.BGM_DIR / f".upload-{uuid.uuid4().hex[:8]}{suffix}"
+    written = 0
+    try:
+        with tmp.open("wb") as out:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > bgm.MAX_BYTES:
+                    raise HTTPException(413, "Аудиофайл превышает 100 МБ")
+                out.write(chunk)
+        return bgm.add_track(file.filename or f"track{suffix}", tmp, name=name or None)
+    except HTTPException:
+        tmp.unlink(missing_ok=True)
+        raise
+    except (ValueError, utils.MediaError) as exc:
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(400, f"Не удалось загрузить BGM: {str(exc)[:200]}") from exc
+
+
+_AUDIO_MIME = {
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+    ".ogg": "audio/ogg",
+    ".flac": "audio/flac",
+}
+
+
+@app.get("/api/bgm/{bid}/audio")
+def bgm_audio(bid: str) -> FileResponse:
+    path = bgm.resolve_path(bid)
+    if not path or not path.is_file():
+        raise HTTPException(404, "Трек BGM не найден")
+    return FileResponse(path, media_type=_AUDIO_MIME.get(path.suffix.lower(), "audio/mpeg"))
+
+
+@app.delete("/api/bgm/{bid}")
+def bgm_delete(bid: str) -> Dict[str, Any]:
+    if not bgm.delete_track(bid):
+        raise HTTPException(404, "Трек BGM не найден")
+    return {"ok": True}
+
+
+# --- Telegram / Discord Approval Bots ----------------------------------------
+
+@app.get("/api/bots/status")
+def bots_status() -> Dict[str, Any]:
+    return bot_notify.status()
+
+
+@app.post("/api/bots/test")
+def bots_test(body: BotTestIn) -> Dict[str, Any]:
+    res = bot_notify.test_bot(body.platform)
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error") or "Проверка бота не удалась")
+    return res
+
+
+@app.post("/api/clips/{cid}/send-bot")
+def clip_send_bot(cid: str) -> Dict[str, Any]:
+    clip = db.get_clip(cid)
+    if not clip:
+        raise HTTPException(404, "Клип не найден")
+    res = bot_notify.notify_clip_ready(cid)
+    if not res:
+        raise HTTPException(400, "Ни Telegram, ни Discord бот не включён в настройках")
+    any_ok = any(isinstance(v, dict) and v.get("ok") for v in res.values())
+    if not any_ok:
+        err = next((v.get("error") for v in res.values() if isinstance(v, dict) and v.get("error")), "Ошибка отправки")
+        raise HTTPException(400, err)
+    return {"ok": True, "results": res}
+
+
+@app.get("/api/diagnostics")
+def diagnostics_log(tail: int = 40) -> Dict[str, Any]:
+    """Разбор app.log: падение, последний этап, ошибки — для окна «Диагностика»."""
+    from . import diagnostics
+
+    system: Dict[str, Any] = {}
+    try:
+        system = health()
+    except Exception:  # noqa: BLE001 — разбор лога важнее телеметрии
+        system = {}
+    return diagnostics.report(data_dir=DATA_DIR, tail_lines=max(1, min(400, int(tail))),
+                              system=system)
+
+
+@app.get("/api/update")
+def update_state(force: bool = False) -> Dict[str, Any]:
+    """Состояние проверки обновлений; сеть — только в фоне или по force."""
+    from . import updater
+
+    if force:
+        return updater.check(force=True)
+    updater.maybe_check_async()
+    return updater.payload()
+
+
+@app.post("/api/update/settings")
+def update_settings(body: UpdateSettingsIn) -> Dict[str, Any]:
+    from . import updater
+
+    return updater.set_enabled(body.enabled)
+
+
+@app.get("/api/fonts")
+def fonts() -> List[Dict[str, Any]]:
+    from .subtitles import fonts_payload
+
+    return list(fonts_payload()) + custom_fonts.payload()
+
+
+@app.post("/api/fonts")
+async def font_upload(file: UploadFile = File(...)) -> Dict[str, Any]:
+    data = await file.read()
+    if len(data) > MAX_FONT_BYTES:
+        raise HTTPException(413, "Файл шрифта больше 24 МБ")
+    try:
+        return custom_fonts.save(file.filename or "font.ttf", data)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, f"Не удалось прочитать шрифт: {str(exc)[:200]}") from exc
+
+
+@app.delete("/api/fonts/{key}")
+def font_delete(key: str) -> Dict[str, Any]:
+    if not custom_fonts.delete(key):
+        raise HTTPException(404, "Шрифт не найден")
+    return {"ok": True}
+
+
+@app.get("/api/fonts.css")
+def fonts_css() -> Response:
+    lines = []
+    for font in custom_fonts.list_custom():
+        family = custom_fonts._clean_family(font.get("css") or f"VCCustom_{font['key']}").replace(" ", "_")
+        lines.append(
+            f'@font-face {{ font-family: "{family}"; '
+            f'src: url("/userfonts/{font["file"]}"); font-display: swap; }}'
+        )
+    return Response("\n".join(lines), media_type="text/css")
+
+
+def _thumb_path_to_url(pid: str, raw_thumb: str) -> str:
+    if not raw_thumb:
+        return ""
+    tp = Path(raw_thumb)
+    try:
+        rel = tp.relative_to(PROJECTS_DIR / pid).as_posix()
+        return f"/media/{pid}/{rel}"
+    except ValueError:
+        return f"/media/{pid}/thumbs/{tp.name}"
+
+
+def _enrich_project(p: Dict[str, Any], summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    pid = p["id"]
+    thumb_url = ""
+    meta = p.get("meta") if isinstance(p.get("meta"), dict) else {}
+    size_bytes = int(meta.get("size_bytes") or meta.get("download_bytes") or 0)
+    if size_bytes <= 0 and p.get("source"):
+        try:
+            sp = Path(p["source"])
+            if sp.is_file():
+                size_bytes = int(sp.stat().st_size)
+        except OSError:
+            size_bytes = 0
+    if summary is not None:
+        total_clips = int(summary.get("total_clips") or 0)
+        ready_clips = int(summary.get("ready_clips") or 0)
+        if summary.get("thumb"):
+            thumb_url = _thumb_path_to_url(pid, str(summary["thumb"]))
+            upd = float(summary.get("updated_at") or 0.0)
+            if thumb_url and upd > 0:
+                thumb_url = f"{thumb_url}?v={int(upd)}"
+    else:
+        clips = db.list_clips(pid)
+        ready = [c for c in clips if c.get("status") == "ready"]
+        total_clips = len(clips)
+        ready_clips = len(ready)
+        for c in ready:
+            if not thumb_url and c.get("thumb"):
+                tp = Path(c["thumb"])
+                if tp.is_file():
+                    thumb_url = _thumb_path_to_url(pid, c["thumb"])
+                    upd = float(c.get("updated_at") or 0.0)
+                    if thumb_url and upd > 0:
+                        thumb_url = f"{thumb_url}?v={int(upd)}"
+                    break
+    if not thumb_url and p.get("source") and Path(p["source"]).is_file():
+        thumb_url = f"/api/projects/{pid}/frame.jpg?t=2&width=480"
+    p["clips_count"] = total_clips
+    p["ready_clips"] = ready_clips
+    p["thumb_url"] = thumb_url
+    p["size_bytes"] = size_bytes
+    return p
+
+
+@app.get("/api/projects")
+def projects() -> List[Dict[str, Any]]:
+    summaries = db.clip_summaries_by_project()
+    empty = {"total_clips": 0, "ready_clips": 0, "thumb": ""}
+    return [_enrich_project(p, summaries.get(p["id"], empty)) for p in db.list_projects(100)]
+
+
+@app.patch("/api/projects/{pid}")
+def project_rename(pid: str, body: ProjectPatchIn) -> Dict[str, Any]:
+    project = db.get_project(pid)
+    if not project:
+        raise HTTPException(404, "Проект не найден")
+    title = (body.title or "").strip()[:160]
+    if not title:
+        raise HTTPException(400, "Название проекта не может быть пустым")
+    db.update_project(pid, title=title)
+    return _enrich_project(db.get_project(pid) or project)
+
+
+@app.post("/api/projects")
+def create_project(body: ProjectIn) -> Dict[str, Any]:
+    url = (body.url or "").strip()
+    if not url:
+        raise HTTPException(400, "Добавьте ссылку на видео")
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(400, "Ссылка должна начинаться с http:// или https://")
+    project = db.create_project(url, pipeline.normalize_options(body.options))
+    if body.prepare_only:
+        jobs.submit_prepare(project["id"])
+    else:
+        jobs.submit_project(project["id"])
+    return project
+
+
+@app.post("/api/probe")
+def probe_video(body: ProbeIn) -> Dict[str, Any]:
+    from . import downloader
+
+    url = (body.url or "").strip()
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(400, "Некорректная ссылка")
+    try:
+        return downloader.probe(url, browser=body.cookies_browser or None)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, f"Не удалось получить информацию о видео: {str(exc)[:300]}") from exc
+
+
+@app.post("/api/streams")
+def stream_create(body: StreamIn) -> Dict[str, Any]:
+    from . import live
+
+    url = (body.url or "").strip()
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(400, "Ссылка должна начинаться с http:// или https://")
+    options = pipeline.normalize_options(body.options)
+    project = db.create_project(url, options, title="Прямой эфир")
+    db.update_project(project["id"], status="running", stage="Подключаюсь к эфиру…",
+                      meta={"live": True, "live_status": "connecting", "live_processed": 0,
+                            "live_clips": 0, "ad_intervals": []})
+    jobs.submit_stream(project["id"], options)
+    return db.get_project(project["id"])
+
+
+@app.get("/api/streams")
+def streams_list() -> List[Dict[str, Any]]:
+    return [p for p in db.list_projects(100) if (p.get("meta") or {}).get("live")]
+
+
+@app.get("/api/streams/{pid}")
+def stream_detail(pid: str) -> Dict[str, Any]:
+    project = db.get_project(pid)
+    if not project or not (project.get("meta") or {}).get("live"):
+        raise HTTPException(404, "Стрим не найден")
+    clips = db.list_clips(pid)
+    for clip in clips:
+        preview = PROJECTS_DIR / pid / "previews" / f"{clip['id']}.mp4"
+        clip["has_preview"] = preview.exists()
+    return {"project": project, "clips": clips}
+
+
+@app.post("/api/streams/{pid}/stop")
+def stream_stop(pid: str) -> Dict[str, Any]:
+    from . import live
+
+    project = db.get_project(pid)
+    if not project or not (project.get("meta") or {}).get("live"):
+        raise HTTPException(404, "Стрим не найден")
+    live.stop_stream(pid)
+    db.update_project(pid, stage="Останавливаю запись…")
+    return {"ok": True}
+
+
+@app.post("/api/upload")
+async def upload(file: UploadFile = File(...), options: Optional[str] = Form(None)) -> Dict[str, Any]:
+    if not file.filename:
+        raise HTTPException(400, "Файл не выбран")
+    suffix = Path(file.filename).suffix.lower() or ".mp4"
+    if suffix not in ALLOWED_UPLOAD_SUFFIXES:
+        raise HTTPException(400, f"Формат {suffix} не поддерживается — загрузите видео или аудио")
+    # формат и прочие настройки приходят с формой: раньше они молча терялись
+    # и проект всегда создавался с настройками по умолчанию
+    chosen: Dict[str, Any] = {}
+    if options:
+        try:
+            import json as _json
+
+            chosen = _json.loads(options)
+        except ValueError:
+            chosen = {}
+    project = db.create_project("local:source", pipeline.normalize_options(chosen),
+                                title=file.filename)
+    workdir = PROJECTS_DIR / project["id"]
+    workdir.mkdir(parents=True, exist_ok=True)
+    target = workdir / f"source{suffix}"
+    written = 0
+    try:
+        with open(target, "wb") as fh:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > MAX_UPLOAD_BYTES:
+                    size_hint = (f"{MAX_UPLOAD_BYTES / 1024 ** 3:.1f} ГБ"
+                                 if MAX_UPLOAD_BYTES >= 1024 ** 3
+                                 else f"{MAX_UPLOAD_BYTES / 1024 ** 2:.0f} МБ")
+                    raise HTTPException(
+                        413,
+                        f"Файл больше {size_hint} — загрузите фрагмент короче "
+                        "или поднимите VIRALCUT_MAX_UPLOAD_GB",
+                    )
+                fh.write(chunk)
+    except BaseException:
+        shutil.rmtree(workdir, ignore_errors=True)
+        db.delete_project(project["id"])
+        raise
+    if target.stat().st_size < 1024:
+        shutil.rmtree(workdir, ignore_errors=True)
+        db.delete_project(project["id"])
+        raise HTTPException(400, "Файл пустой или повреждён")
+    # Проверяем, что это действительно медиа: иначе в списке появлялся бы
+    # проект, который сразу уходит в error.
+    try:
+        from . import utils
+
+        probed = utils.probe(target)
+        if not probed.get("duration"):
+            raise ValueError("нет длительности")
+    except Exception:  # noqa: BLE001
+        shutil.rmtree(workdir, ignore_errors=True)
+        db.delete_project(project["id"])
+        raise HTTPException(400, "Файл не похож на видео или аудио — проверьте содержимое") from None
+    db.update_project(project["id"], source=str(target), title=file.filename)
+    jobs.submit_prepare(project["id"])
+    return db.get_project(project["id"]) or project
+
+
+@app.post("/api/projects/local")
+def create_local_project(body: LocalProjectIn) -> Dict[str, Any]:
+    """Открывает локальный медиафайл без копирования через HTTP (нативный выбор)."""
+    try:
+        project = pipeline.create_local_project(body.path, body.options)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    jobs.submit_prepare(project["id"])
+    return project
+
+
+@app.get("/api/projects/{pid}/source")
+def project_source(pid: str) -> FileResponse:
+    """Отдаёт исходник проекта (включая локальный файл с другого диска без копии)."""
+    project = db.get_project(pid)
+    if not project or not project.get("source"):
+        raise HTTPException(404, "Исходник недоступен")
+    src = Path(project["source"])
+    if not src.is_file():
+        raise HTTPException(404, "Файл исходника не найден на диске")
+    return FileResponse(src)
+
+
+@app.get("/api/projects/{pid}")
+def project_detail(pid: str) -> Dict[str, Any]:
+    project = db.get_project(pid)
+    if not project:
+        raise HTTPException(404, "Проект не найден")
+    clips = db.list_clips(pid)
+    for clip in clips:
+        preview = PROJECTS_DIR / pid / "previews" / f"{clip['id']}.mp4"
+        clip["has_preview"] = preview.exists()
+    source = project.get("source")
+    preview = PROJECTS_DIR / pid / "preview.mp4"
+    if preview.exists():
+        project["source_url"] = f"/media/{pid}/preview.mp4"
+    elif source:
+        try:
+            from urllib.parse import quote
+            rel = Path(source).relative_to(PROJECTS_DIR).as_posix()
+            project["source_url"] = "/media/" + quote(rel)
+        except ValueError:
+            if Path(source).is_file():
+                project["source_url"] = f"/api/projects/{pid}/source"
+    return {"project": project, "clips": clips}
+
+
+@app.post("/api/projects/{pid}/start")
+def project_start(pid: str, body: StartIn = StartIn()) -> Dict[str, Any]:
+    project = db.get_project(pid)
+    if not project:
+        raise HTTPException(404, "Проект не найден")
+    if project.get("status") != "review":
+        raise HTTPException(400, "Видео ещё не готово к настройке")
+    if jobs.is_running(pid):
+        raise HTTPException(409, "Обработка уже идёт — дождитесь окончания или отмените")
+    merged_opts = {**(project.get("options") or {}), **(body.options or {})}
+    options = pipeline.normalize_options(merged_opts)
+    pipeline.clear_cancel(pid)
+    pending = [c for c in db.list_clips(pid) if c["status"] == "pending"]
+    if not (options.get("segments") and pending):
+        db.clear_clips(pid)
+    db.update_project(pid, status="queued", stage="В очереди", progress=0, error=None,
+                      options=options)
+    jobs.submit_process(pid)
+    return db.get_project(pid) or project
+
+
+@app.post("/api/projects/{pid}/cancel")
+def project_cancel(pid: str) -> Dict[str, Any]:
+    project = db.get_project(pid)
+    if not project:
+        raise HTTPException(404, "Проект не найден")
+    from . import live
+
+    live.stop_stream(pid)
+    pipeline.request_cancel(pid)
+    db.update_project(pid, status="cancelled", stage="Отменено", error=None)
+    return {"ok": True}
+
+
+@app.post("/api/projects/{pid}/retry")
+def project_retry(pid: str, body: RetryIn = RetryIn()) -> Dict[str, Any]:
+    project = db.get_project(pid)
+    if not project:
+        raise HTTPException(404, "Проект не найден")
+    if jobs.is_running(pid):
+        # Сначала даём текущему воркеру увидеть флаг отмены, иначе очистка
+        # флага сразу же позволит ему продолжить работу поверх нового прогона.
+        pipeline.request_cancel(pid)
+        deadline = time.time() + 3.0
+        while jobs.is_running(pid) and time.time() < deadline:
+            time.sleep(0.1)
+    print(f"[api] Пересборка проекта {pid} (force_hd={body.force_hd}, "
+          f"prepare_only={body.prepare_only})", file=sys.stderr, flush=True)
+    options = dict(project.get("options") or {})
+    options["force_hd"] = bool(body.force_hd)
+    if body.force_hd:
+        # HD-повтор всегда целится в 1080p, даже если проект создавали в 360p
+        options["max_height"] = max(1080, int(options.get("max_height") or 0))
+    if not jobs.is_running(pid):
+        pipeline.clear_cancel(pid)
+    meta = project.get("meta") or {}
+    if body.force_hd and meta.get("segments_mode"):
+        # моменты уже найдены: не тратим время на повторное распознавание,
+        # просто заново скачиваем фрагменты в 1080p и рендерим
+        db.reset_clips_pending(pid)
+        db.update_project(pid, status="queued", stage="Готовлю HD-версии клипов",
+                          progress=0, error=None, options=options)
+        jobs.submit_process(pid)
+        return db.get_project(pid) or project
+    db.clear_clips(pid)
+    db.update_project(pid, status="queued", stage="В очереди", progress=0, error=None,
+                      options=options)
+    if body.prepare_only:
+        jobs.submit_prepare(pid)
+    else:
+        jobs.submit_project(pid)
+    return db.get_project(pid) or project
+
+
+@app.delete("/api/projects/{pid}")
+def project_delete(pid: str) -> Dict[str, Any]:
+    if not db.get_project(pid):
+        raise HTTPException(404, "Проект не найден")
+    from . import live
+
+    # Сначала гасим запись/рендер и даём потокам увидеть отмену: иначе ffmpeg
+    # продолжает писать в папку, которую мы сейчас удаляем.
+    live.stop_stream(pid)
+    pipeline.request_cancel(pid)
+    deadline = time.time() + 3.0
+    while jobs.is_running(pid) and time.time() < deadline:
+        time.sleep(0.1)
+    db.delete_project(pid)
+    pipeline.delete_project_files(pid)
+    return {"ok": True}
+
+
+@app.get("/api/clips/{cid}/subtitles.srt")
+def clip_srt(cid: str) -> Response:
+    """SRT для монтажа в своём редакторе: правленый текст уже внутри."""
+    clip = db.get_clip(cid)
+    if not clip:
+        raise HTTPException(404, "Клип не найден")
+    try:
+        body = pipeline.clip_srt(clip)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    if not body.strip():
+        raise HTTPException(400, "В клипе нет субтитров")
+    title = (clip.get("title") or "clip").replace("/", " ").replace('"', "").strip()[:60] or "clip"
+    # кириллица в заголовке не влезает в latin-1 — отдаём имя по RFC 5987
+    from urllib.parse import quote
+
+    disposition = (f"attachment; filename=\"clip.srt\"; "
+                   f"filename*=UTF-8''{quote(title + '.srt')}")
+    return Response(content=body, media_type="application/x-subrip",
+                    headers={"Content-Disposition": disposition})
+
+
+@app.post("/api/projects/{pid}/pip/apply")
+def project_pip_apply(pid: str) -> Dict[str, Any]:
+    """Пересобирает готовые клипы проекта с текущими настройками окна камеры."""
+    project = db.get_project(pid)
+    if not project:
+        raise HTTPException(404, "Проект не найден")
+    source_ok = bool(project.get("source") and Path(project["source"]).exists())
+    live_ok = (PROJECTS_DIR / pid / "segments" / "times.jsonl").exists()
+    if not source_ok and not live_ok:
+        raise HTTPException(400, "Исходное видео недоступно — пересборка невозможна")
+    clips = [c for c in db.list_clips(pid) if c.get("status") == "ready" and c.get("path")]
+    if not clips:
+        raise HTTPException(400, "Нет готовых клипов — сначала запустите нарезку")
+    queued = sum(1 for clip in clips if jobs.submit_rerender(clip["id"], {}))
+    return {"ok": True, "clips": queued, "total": len(clips)}
+
+
+@app.post("/api/projects/{pid}/style/apply")
+def project_style_apply(pid: str, body: ClipEdit) -> Dict[str, Any]:
+    """Применяет выбранное оформление ко всем клипам проекта."""
+    payload = _clean_clip_edit(body)
+    try:
+        return pipeline.apply_style_to_project(pid, payload)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.delete("/api/clips/{cid}")
+def clip_delete(cid: str) -> Dict[str, Any]:
+    """Удаляет один клип из проекта и его файлы с диска."""
+    clip = db.get_clip(cid)
+    if not clip:
+        raise HTTPException(404, "Клип не найден")
+    if clip.get("status") == "rendering":
+        raise HTTPException(409, "Клип сейчас рендерится — дождитесь окончания")
+    pipeline.delete_clip(cid)
+    return {"ok": True}
+
+
+@app.get("/api/projects/{pid}/clips/{cid}/strip.jpg")
+def clip_filmstrip(pid: str, cid: str, start: Optional[float] = None,
+                   end: Optional[float] = None) -> FileResponse:
+    """Горизонтальная раскадровка (10 кадров) для таймлайна редактора клипа."""
+    import math
+
+    project = db.get_project(pid)
+    clip = db.get_clip(cid)
+    if not project or not clip or clip.get("project_id") != pid:
+        raise HTTPException(404, "Клип не найден")
+    src: Optional[Path] = None
+    win_start = float(clip.get("start") or 0.0)
+    win_end = float(clip.get("end") or 0.0)
+    src_dur = float(project.get("duration") or 0.0)
+    if project.get("source") and Path(project["source"]).is_file():
+        src = Path(project["source"])
+        if src_dur <= 0:
+            try:
+                src_dur = float(utils.media_duration(src) or 0.0)
+            except Exception:
+                src_dur = 0.0
+        if start is not None and math.isfinite(start):
+            win_start = max(0.0, float(start))
+        if end is not None and math.isfinite(end):
+            win_end = max(0.0, float(end))
+        if src_dur > 0:
+            win_start = min(win_start, max(0.0, src_dur - 0.5))
+            win_end = min(win_end, src_dur)
+    elif clip.get("path") and Path(clip["path"]).is_file():
+        src = Path(clip["path"])
+        dur = float(clip.get("duration") or max(1.0, win_end - win_start))
+        win_start, win_end = 0.0, dur
+    if not src:
+        raise HTTPException(404, "Источник кадров недоступен")
+    if win_end <= win_start + 0.5:
+        win_end = win_start + 1.0
+    workdir = PROJECTS_DIR / pid / "strips"
+    workdir.mkdir(parents=True, exist_ok=True)
+    key = f"{cid}_{int(win_start * 10)}_{int(win_end * 10)}.jpg"
+    out = workdir / key
+    if not out.is_file() or out.stat().st_size < 1000:
+        tmp = workdir / f".{key}.{os.urandom(2).hex()}.jpg"
+        try:
+            render.make_filmstrip(src, tmp, win_start, win_end, frames=10, thumb_w=120, thumb_h=68)
+            tmp.replace(out)
+        except Exception as exc:  # noqa: BLE001
+            tmp.unlink(missing_ok=True)
+            raise HTTPException(500, f"Не удалось создать раскадровку: {exc}") from exc
+    return FileResponse(out, media_type="image/jpeg")
+
+
+@app.get("/api/projects/{pid}/clips/{cid}/waveform")
+def clip_waveform(pid: str, cid: str, start: Optional[float] = None,
+                  end: Optional[float] = None, buckets: int = 120) -> Dict[str, Any]:
+    """Огибающая звука (0..1) для отображения звуковой волны на таймлайне редактора."""
+    import json as _json
+    import math
+
+    project = db.get_project(pid)
+    clip = db.get_clip(cid)
+    if not project or not clip or clip.get("project_id") != pid:
+        raise HTTPException(404, "Клип не найден")
+    src: Optional[Path] = None
+    win_start = float(clip.get("start") or 0.0)
+    win_end = float(clip.get("end") or 0.0)
+    src_dur = float(project.get("duration") or 0.0)
+    if project.get("source") and Path(project["source"]).is_file():
+        src = Path(project["source"])
+        if start is not None and math.isfinite(start):
+            win_start = max(0.0, float(start))
+        if end is not None and math.isfinite(end):
+            win_end = max(0.0, float(end))
+        if src_dur > 0:
+            win_start = min(win_start, max(0.0, src_dur - 0.5))
+            win_end = min(win_end, src_dur)
+    elif clip.get("path") and Path(clip["path"]).is_file():
+        src = Path(clip["path"])
+        dur = float(clip.get("duration") or max(1.0, win_end - win_start))
+        win_start, win_end = 0.0, dur
+    if not src:
+        raise HTTPException(404, "Источник аудио недоступен")
+    if win_end <= win_start + 0.5:
+        win_end = win_start + 1.0
+    n_buckets = max(24, min(240, int(buckets or 120)))
+    audio_track = int((clip.get("settings") or {}).get("audio_track") or (project.get("options") or {}).get("audio_track") or 0)
+    cache_dir = PROJECTS_DIR / pid / "strips"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_path = cache_dir / f"wave_{cid}_{int(win_start * 10)}_{int(win_end * 10)}_{n_buckets}.json"
+    if cache_path.is_file():
+        try:
+            cached = _json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(cached, list) and len(cached) == n_buckets:
+                return {"samples": cached, "start": round(win_start, 2), "end": round(win_end, 2)}
+        except Exception:
+            pass
+    samples = render.extract_waveform(src, win_start, win_end, buckets=n_buckets, audio_track=audio_track)
+    try:
+        cache_path.write_text(_json.dumps(samples), encoding="utf-8")
+    except Exception:
+        pass
+    return {"samples": samples, "start": round(win_start, 2), "end": round(win_end, 2)}
+
+
+@app.get("/api/clips/{cid}/cover.jpg")
+def clip_cover(cid: str) -> FileResponse:
+    """Отдаёт обложку клипа (JPG) для скачивания с понятным именем файла."""
+    from urllib.parse import quote
+
+    clip = db.get_clip(cid)
+    if not clip:
+        raise HTTPException(404, "Клип не найден")
+    thumb = Path(clip["thumb"]) if clip.get("thumb") else (PROJECTS_DIR / clip["project_id"] / "thumbs" / f"{cid}.jpg")
+    if not thumb.is_file():
+        clip_file = Path(clip["path"]) if clip.get("path") else None
+        if clip_file and clip_file.is_file():
+            render.make_thumb(clip_file, thumb, at=0.6)
+    if not thumb.is_file():
+        raise HTTPException(404, "Обложка клипа не найдена")
+    title = (clip.get("title") or "cover").replace("/", " ").replace('"', "").strip()[:60] or "cover"
+    disposition = f"attachment; filename=\"cover.jpg\"; filename*=UTF-8''{quote(title + '.jpg')}"
+    return FileResponse(thumb, media_type="image/jpeg", headers={"Content-Disposition": disposition})
+
+
+@app.post("/api/clips/{cid}/caption")
+def clip_generate_caption(cid: str) -> Dict[str, Any]:
+    """Генерирует описание и хэштеги для клипа (ИИ или локальный fallback)."""
+    try:
+        return pipeline.generate_clip_caption(cid)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, f"Не удалось сгенерировать описание: {str(exc)[:220]}") from exc
+
+
+@app.post("/api/clips/{cid}/rerender")
+def clip_rerender(cid: str, body: ClipEdit) -> Dict[str, Any]:
+    clip = db.get_clip(cid)
+    if not clip:
+        raise HTTPException(404, "Клип не найден")
+    project = db.get_project(clip["project_id"])
+    if project and not project.get("source"):
+        # клип из прямого эфира: режем из записанных сегментов
+        if not (PROJECTS_DIR / project["id"] / "segments" / "times.jsonl").exists():
+            raise HTTPException(400, "Запись эфира не найдена — перерендер невозможен")
+        recorded = float((project.get("meta") or {}).get("live_duration") or 0)
+        if body.end and recorded and body.end > recorded + 0.5:
+            raise HTTPException(400, "Конец клипа выходит за пределы записанной части эфира")
+    payload = _clean_clip_edit(body)
+    if not jobs.submit_rerender(cid, payload):
+        raise HTTPException(409, "Клип уже пересобирается")
+    return {"ok": True, "clip": db.get_clip(cid)}
+
+
+@app.get("/api/projects/{pid}/zip")
+def project_zip(pid: str) -> FileResponse:
+    project = db.get_project(pid)
+    if not project:
+        raise HTTPException(404, "Проект не найден")
+    dest = PROJECTS_DIR / pid / f"krlzcut_{pid}.zip"
+    try:
+        pipeline.export_zip(pid, dest)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, str(exc)) from exc
+    return FileResponse(dest, filename="krlzcut_clips.zip", media_type="application/zip")
+
+
+@app.get("/")
+def index() -> HTMLResponse:
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    meta = f'  <meta name="krlz-token" content="{_SESSION_TOKEN}" />\n'
+    if "</head>" in html:
+        html = html.replace("</head>", meta + "</head>", 1)
+    else:
+        html = meta + html
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+
+
+custom_fonts.CUSTOM_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/fonts", StaticFiles(directory=str(ASSETS_DIR / "fonts")), name="fonts")
+app.mount("/userfonts", StaticFiles(directory=str(custom_fonts.CUSTOM_DIR)), name="userfonts")
+app.mount("/media", StaticFiles(directory=str(PROJECTS_DIR)), name="media")
+app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
