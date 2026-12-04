@@ -1894,11 +1894,16 @@ async function openPostDownloadConfig(pid) {
     toast("Модуль настройки не загружен", "err");
     return;
   }
-
-  $("#modal").innerHTML = window.KRLZ2.postDownloadPanelHTML(project, detail);
-  $("#modal").classList.remove("hidden");
-
-  const modalEl = $("#modal .postdl-panel");
+  let modalEl = null;
+  try {
+    $("#modal").innerHTML = window.KRLZ2.postDownloadPanelHTML(project, detail);
+    $("#modal").classList.remove("hidden");
+    modalEl = $("#modal .postdl-panel");
+  } catch (err) {
+    console.error("postdl render:", err);
+    toast("Ошибка панели настройки: " + err.message, "err");
+    return;
+  }
   if (!modalEl) return;
 
   window.KRLZ2.bindPostDownloadPanel(modalEl, project, detail, async (payload) => {
