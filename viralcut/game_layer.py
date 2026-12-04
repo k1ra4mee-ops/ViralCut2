@@ -212,6 +212,33 @@ def list_clips(group: Optional[str] = None) -> List[Dict[str, Any]]:
             "tags": ["builtin"],
             "url": f"/api/game-clips/{spec['id']}/video",
         })
+    for bdir in list(_bundled_dirs()) + [GAME_DIR]:
+        try:
+            scan_files = sorted(bdir.glob("*.mp4"))
+        except OSError:
+            scan_files = []
+        for fpath in scan_files:
+            if fpath.name.startswith("builtin_") or fpath.name.startswith("."):
+                continue
+            fid = fpath.stem
+            if fid in seen_ids:
+                continue
+            seen_ids.add(fid)
+            is_balls = any(k in fid.lower() for k in ("zaipal", "ball", "grow", "honey", "bubbl", "runner", "sand", "swarm", "ring", "spiral"))
+            fgroup = "balls" if is_balls else "video"
+            if want_group and fgroup != want_group:
+                continue
+            out.append({
+                "id": fid,
+                "name": fpath.stem.replace("_", " ").title(),
+                "duration": 25.0,
+                "size": fpath.stat().st_size if fpath.is_file() else 0,
+                "builtin": False,
+                "bundled": True,
+                "group": fgroup,
+                "tags": [fgroup, "disk"],
+                "url": f"/api/game-clips/{fid}/video",
+            })
     return out
 
 
