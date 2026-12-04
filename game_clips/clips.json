@@ -1,103 +1,13 @@
-[
-  {
-    "id": "game_ae678cefcb",
-    "name": "Спираль Соты (Шарики)",
-    "file": "game_ae678cefcb.mp4",
-    "group": "balls",
-    "duration": 25.0,
-    "width": 720,
-    "height": 540,
-    "tags": ["balls", "spiral", "emerald_ice"],
-    "created_at": 1796223844.03,
-    "generator_config": {"name": "Спираль Соты", "mode": "spiral", "palette": "emerald_ice", "duration": 25, "ring_count": 10, "ball_count": 1, "ball_size": 12, "speed": 1.0, "gravity": 1.0, "gap_deg": 52, "sound": true, "seed": 77}
-  },
-  {
-    "id": "game_7aa81d1b11",
-    "name": "Кольца Неон (Шарики)",
-    "file": "game_7aa81d1b11.mp4",
-    "group": "balls",
-    "duration": 25.0,
-    "width": 720,
-    "height": 540,
-    "tags": ["balls", "rings", "neon_cyber"],
-    "created_at": 1796223831.16,
-    "generator_config": {"name": "Кольца Неон", "mode": "rings", "palette": "neon_cyber", "duration": 25, "ring_count": 12, "ball_count": 1, "ball_size": 12, "speed": 1.05, "gravity": 1.0, "gap_deg": 52, "sound": true, "seed": 42}
-  },
-  {
-    "id": "generator_grow",
-    "name": "Растущий Неон (генератор)",
-    "file": "",
-    "group": "balls",
-    "duration": 25.0,
-    "width": 720,
-    "height": 540,
-    "tags": ["balls", "grow", "neon"],
-    "generator_config": {"name": "Растущий Неон", "mode": "grow", "palette": "neon_cyber", "duration": 25, "ball_count": 3, "ball_size": 14, "speed": 1.0, "gravity": 1.0, "sound": true, "seed": 5}
-  },
-  {
-    "id": "generator_honey",
-    "name": "Медовые Соты (генератор)",
-    "file": "",
-    "group": "balls",
-    "duration": 25.0,
-    "width": 720,
-    "height": 540,
-    "tags": ["balls", "honeycomb", "amber"],
-    "generator_config": {"name": "Медовые Соты", "mode": "honeycomb", "palette": "honey_amber", "duration": 25, "ball_count": 1, "ball_size": 12, "speed": 1.0, "gravity": 1.0, "sound": true, "seed": 9}
-  },
-  {
-    "id": "generator_bubbles",
-    "name": "Пузыри (генератор)",
-    "file": "",
-    "group": "balls",
-    "duration": 25.0,
-    "width": 720,
-    "height": 540,
-    "tags": ["balls", "bubbles", "gum"],
-    "generator_config": {"name": "Пузыри", "mode": "bubbles", "palette": "bubble_gum", "duration": 25, "ball_count": 5, "ball_size": 13, "speed": 1.0, "gravity": 1.0, "sound": true, "seed": 11}
-  },
-  {
-    "id": "game_1bb8c55fee",
-    "name": "Color Block (геймплей)",
-    "file": "game_1bb8c55fee.mp4",
-    "group": "video",
-    "duration": 180.0,
-    "width": 960,
-    "height": 720,
-    "tags": ["colorblock", "puzzle", "satisfying", "gameplay"],
-    "created_at": 1796222926.26
-  },
-  {
-    "id": "game_c4f7bacc16",
-    "name": "Satisfying Slime (геймплей)",
-    "file": "game_c4f7bacc16.mp4",
-    "group": "video",
-    "duration": 180.0,
-    "width": 960,
-    "height": 720,
-    "tags": ["slime", "satisfying", "asmr", "gameplay"],
-    "created_at": 1796222862.17
-  },
-  {
-    "id": "game_9a0aa8f1e2",
-    "name": "Subway Surfers (геймплей)",
-    "file": "game_9a0aa8f1e2.mp4",
-    "group": "video",
-    "duration": 180.0,
-    "width": 960,
-    "height": 720,
-    "tags": ["subway", "runner", "game", "gameplay"],
-    "created_at": 1796222801.38
-  },
-  {
-    "id": "game_826a88542d",
-    "name": "Minecraft Паркур (геймплей)",
-    "file": "game_826a88542d.mp4",
-    "group": "video",
-    "duration": 180.0,
-    "width": 960,
-    "height": 720,
-    "tags": ["minecraft", "parkour", "game", "gameplay"],
-    "created_at": 1796222607.22
-  }
+﻿[
+  {"id":"game_ae678cefcb","name":"Спираль Соты (Шарики)","file":"game_ae678cefcb.mp4","group":"balls","duration":25.0,"width":720,"height":540,"tags":["balls","spiral"],"generator_config":{"name":"Спираль Соты","mode":"spiral","palette":"emerald_ice","duration":25,"ring_count":10,"ball_count":1,"ball_size":12,"speed":1.0,"gravity":1.0,"gap_deg":52,"sound":true,"seed":77}},
+  {"id":"game_7aa81d1b11","name":"Кольца Неон (Шарики)","file":"game_7aa81d1b11.mp4","group":"balls","duration":25.0,"width":720,"height":540,"tags":["balls","rings"],"generator_config":{"name":"Кольца Неон","mode":"rings","palette":"neon_cyber","duration":25,"ring_count":12,"ball_count":1,"ball_size":12,"speed":1.05,"gravity":1.0,"gap_deg":52,"sound":true,"seed":42}},
+  {"id":"zaipal_grow","name":"Растущий Неон","file":"zaipal_ki_grow.mp4","group":"balls","duration":25.0,"width":720,"height":540,"tags":["balls","grow"]},
+  {"id":"zaipal_honeycomb","name":"Медовые Соты","file":"zaipalki_honeycomb.mp4","group":"balls","duration":25.0,"width":720,"height":540,"tags":["balls","honeycomb"]},
+  {"id":"zaipal_bubbles","name":"Пузыри","file":"zaipalki_bubbles.mp4","group":"balls","duration":25.0,"width":720,"height":540,"tags":["balls","bubbles"]},
+  {"id":"zaipal_runner","name":"Раннер","file":"zaipalki_runner.mp4","group":"balls","duration":25.0,"width":720,"height":540,"tags":["balls","runner"]},
+  {"id":"zaipal_sand","name":"Песок","file":"zaipalki_sand.mp4","group":"balls","duration":25.0,"width":720,"height":540,"tags":["balls","sand"]},
+  {"id":"game_1bb8c55fee","name":"Color Block (геймплей)","file":"game_1bb8c55fee.mp4","group":"video","duration":180.0,"width":960,"height":720,"tags":["gameplay"]},
+  {"id":"game_c4f7bacc16","name":"Satisfying Slime (геймплей)","file":"game_c4f7bacc16.mp4","group":"video","duration":180.0,"width":960,"height":720,"tags":["gameplay"]},
+  {"id":"game_9a0aa8f1e2","name":"Subway Surfers (геймплей)","file":"game_9a0aa8f1e2.mp4","group":"video","duration":180.0,"width":960,"height":720,"tags":["gameplay"]},
+  {"id":"game_826a88542d","name":"Minecraft Паркур (геймплей)","file":"game_826a88542d.mp4","group":"video","duration":180.0,"width":960,"height":720,"tags":["gameplay"]}
 ]
