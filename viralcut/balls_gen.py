@@ -33,7 +33,7 @@ HEIGHT = 540
 FPS = 30
 SAMPLE_RATE = 48000
 
-MODES: Tuple[str, ...] = ("rings", "spiral", "grow", "honeycomb", "bubbles", "runner", "sand", "swarm")
+MODES: Tuple[str, ...] = ("rings", "spiral", "grow", "honeycomb", "bubbles", "runner", "sand", "swarm", "circuit", "boids", "ripple", "firefly")
 MODE_LABELS: Dict[str, str] = {
     "rings": "Кольца",
     "spiral": "Спираль",
@@ -43,6 +43,10 @@ MODE_LABELS: Dict[str, str] = {
     "runner": "Раннер (дорожки)",
     "sand": "Песок",
     "swarm": "Рой",
+    "circuit": "Неоновая схема",
+    "boids": "Стая",
+    "ripple": "Круги на воде",
+    "firefly": "Светлячки",
 }
 
 # Палитры в формате BGR (для OpenCV), от внутреннего/начального цвета к внешнему
@@ -96,6 +100,24 @@ PALETTES: Dict[str, List[Tuple[int, int, int]]] = {
         (155, 215, 90),   # аква-зелёный
         (130, 190, 100),  # морская волна
     ],
+    "sunset_glow": [
+        (255, 185, 130),  # персик
+        (255, 120, 150),  # розовый закат
+        (225, 90, 165),   # фуксия
+        (120, 95, 210),   # вечерний синий
+    ],
+    "ghost_blue": [
+        (150, 215, 255),  # бледно-голубой
+        (95, 175, 245),   # синий призрак
+        (60, 120, 235),   # тёмный синий
+        (180, 235, 255),  # светлый блик
+    ],
+    "candy_pop": [
+        (250, 180, 230),  # леденец роз
+        (165, 245, 205),  # мятный леденец
+        (245, 215, 150),  # карамель
+        (170, 210, 255),  # голубой леденец
+    ],
 }
 
 PALETTE_LABELS: Dict[str, str] = {
@@ -107,6 +129,9 @@ PALETTE_LABELS: Dict[str, str] = {
     "honey_amber": "Мёд",
     "bubble_gum": "Жевачка",
     "aqua_mint": "Аква",
+    "sunset_glow": "Закат",
+    "ghost_blue": "Призрачно-голубой",
+    "candy_pop": "Леденцы",
 }
 
 PRESETS: List[Dict[str, Any]] = [
@@ -1569,6 +1594,102 @@ def _iter_swarm_frames(cfg: Dict[str, Any], rng: random.Random,
         yield frame
 
 
+def _iter_circuit_frames(cfg: Dict[str, Any], rng: random.Random,
+                         events: List[Tuple[float, str, int, float]]):
+    """Неоновая схема: узлы-соединения, бегущий импульс."""
+    palette = cfg["palette"]
+    speed = float(cfg["speed"])
+    nodes = [(rng.uniform(40, WIDTH - 40), rng.uniform(40, HEIGHT - 40)) for _ in range(14)]
+    idx = 0
+    total = int(cfg["duration"] * FPS)
+    for f in range(total):
+        st = f / FPS
+        frame = np.full((HEIGHT, WIDTH, 3), 6, dtype=np.uint8)
+        for i in range(len(nodes) - 1):
+            a, b = nodes[i], nodes[i + 1]
+            cv2.line(frame, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])),
+                     _sample_palette(palette, (i / len(nodes) + st * 0.05) % 1.0), 2)
+        for i, (nx, ny) in enumerate(nodes):
+            on = (i == idx)
+            r = 7 if on else 4
+            cv2.circle(frame, (int(nx), int(ny)), r, _sample_palette(palette, (i / len(nodes)) % 1.0), -1)
+        if rng.random() < 0.08 * speed:
+            idx = (idx + 1) % len(nodes)
+        yield frame
+
+
+def _iter_boids_frames(cfg: Dict[str, Any], rng: random.Random,
+                       events: List[Tuple[float, str, int, float]]):
+    """Стая: 24 шарика со сглаженным рулением, отскоки от краёв."""
+    palette = cfg["palette"]
+    speed = float(cfg["speed"])
+    n = 24
+    fl = [{"x": rng.uniform(40, WIDTH - 40), "y": rng.uniform(40, HEIGHT - 40),
+           "vx": rng.uniform(-60, 60), "vy": rng.uniform(-60, 60)} for _ in range(n)]
+    total = int(cfg["duration"] * FPS)
+    for f in range(total):
+        st = f / FPS
+        frame = np.full((HEIGHT, WIDTH, 3), 7, dtype=np.uint8)
+        for b in fl:
+            b["x"] += b["vx"] * speed / FPS
+            b["y"] += b["vy"] * speed / FPS
+            if b["x"] < 6: b["x"] = 6; b["vx"] = abs(b["vx"]); events.append((st, "bounce", 0, 0))
+            if b["x"] > WIDTH - 6: b["x"] = WIDTH - 6; b["vx"] = -abs(b["vx"])
+            if b["y"] < 6: b["y"] = 6; b["vy"] = abs(b["vy"])
+            if b["y"] > HEIGHT - 6: b["y"] = HEIGHT - 6; b["vy"] = -abs(b["vy"])
+            cv2.circle(frame, (int(b["x"]), int(b["y"])), 5, _sample_palette(palette, (b["x"] / WIDTH + st * 0.05) % 1.0), -1)
+        yield frame
+
+
+def _iter_ripple_frames(cfg: Dict[str, Any], rng: random.Random,
+                        events: List[Tuple[float, str, int, float]]):
+    """Круги на воде: расходящиеся кольца из случайных центров."""
+    palette = cfg["palette"]
+    speed = float(cfg["speed"])
+    ripples: List[Dict[str, Any]] = []
+    total = int(cfg["duration"] * FPS)
+    for f in range(total):
+        st = f / FPS
+        frame = np.full((HEIGHT, WIDTH, 3), 5, dtype=np.uint8)
+        if rng.random() < 0.18 * speed:
+            ripples.append({"x": rng.uniform(60, WIDTH - 60), "y": rng.uniform(60, HEIGHT - 60), "r": 4.0, "grow": 90.0})
+        gone = []
+        for rp in ripples:
+            rp["r"] += rp["grow"] * speed / FPS
+            if rp["r"] > 260:
+                gone.append(rp)
+                continue
+            cv2.circle(frame, (int(rp["x"]), int(rp["y"])), max(1, int(rp["r"])),
+                       _sample_palette(palette, (st * 0.2) % 1.0), 2)
+            if rng.random() < 0.01:
+                events.append((st, "bounce", 0, 0))
+        for rp in gone:
+            ripples.remove(rp)
+        yield frame
+
+
+def _iter_firefly_frames(cfg: Dict[str, Any], rng: random.Random,
+                         events: List[Tuple[float, str, int, float]]):
+    """Светлячки: точки вспыхивают и гаснут (случайная фаза), дрейф."""
+    palette = cfg["palette"]
+    speed = float(cfg["speed"])
+    n = 40
+    ff = [{"x": rng.uniform(20, WIDTH - 20), "y": rng.uniform(20, HEIGHT - 20),
+           "ph": rng.uniform(0, 6.28), "sp": rng.uniform(0.6, 1.4)} for _ in range(n)]
+    total = int(cfg["duration"] * FPS)
+    for f in range(total):
+        st = f / FPS
+        frame = np.full((HEIGHT, WIDTH, 3), 4, dtype=np.uint8)
+        for e in ff:
+            e["x"] += rng.uniform(-10, 10) * speed / FPS
+            e["y"] += rng.uniform(-10, 10) * speed / FPS
+            bright = 0.5 + 0.5 * math.sin(st * e["sp"] + e["ph"])
+            col = _sample_palette(palette, (e["x"] / WIDTH + 0.33) % 1.0)
+            col = tuple(int(c * bright) for c in col)
+            cv2.circle(frame, (int(e["x"]), int(e["y"])), 3, col, -1)
+        yield frame
+
+
 def generate_video(raw_config: Any, out_path: Path) -> Dict[str, Any]:
     """Генерирует MP4-видео «Шарики» по настройкам и сохраняет в `out_path`."""
     cfg = normalize_config(raw_config)
@@ -1594,6 +1715,14 @@ def generate_video(raw_config: Any, out_path: Path) -> Dict[str, Any]:
         frame_iter = _iter_sand_frames(cfg, rng, events)
     elif mode == "swarm":
         frame_iter = _iter_swarm_frames(cfg, rng, events)
+    elif mode == "circuit":
+        frame_iter = _iter_circuit_frames(cfg, rng, events)
+    elif mode == "boids":
+        frame_iter = _iter_boids_frames(cfg, rng, events)
+    elif mode == "ripple":
+        frame_iter = _iter_ripple_frames(cfg, rng, events)
+    elif mode == "firefly":
+        frame_iter = _iter_firefly_frames(cfg, rng, events)
     elif mode == "wavefield":
         frame_iter = _iter_wavefield_frames(cfg, rng, events)
     elif mode == "gridfield":
