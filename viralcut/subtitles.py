@@ -1,6 +1,26 @@
 """Генерация ASS-субтитров: шрифт, размер и положение настраиваются."""
 from __future__ import annotations
 
+import html
+
+
+def _clean_ass_token(text: str) -> str:
+    """Убирает артефакты из транскрипта: HTML-сущности (&gt; &nbsp; и т.п.),
+    маски-подсказки [__]/[&nbsp;__&nbsp;] и склейку, чтобы во вшитых субтитрах
+    не всплывали «случайные символы» и пустые квадратные скобки."""
+    if not isinstance(text, str):
+        return text
+    t = html.unescape(text)
+    for mask in ("[&nbsp;__&nbsp;]", "[__]", "[]", "&nbsp;__&nbsp;", "__"):
+        t = t.replace(mask, "")
+    t = t.replace("&gt;", ">").replace("&lt;", "<").replace("&amp;", "&")
+    t = re.sub(r"\s+", " ", t).strip()
+    return t
+
+
+def _clean_ass_body(body: str) -> str:
+    return _clean_ass_token(body)
+
 import re
 from typing import Any, Dict, List, Optional
 
@@ -635,6 +655,7 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
         cue_start = cue_start_cs / 100.0
         cue_end = cue_end_cs / 100.0
         tokens = [w["word"] for w in cue]
+        tokens = [_clean_ass_token(t) for t in tokens]
         # перенос строк: 1–2 строки, сбалансированные по ширине
         line_groups = [[i for i in range(len(tokens))]]
         total_len = sum(len(t) + 1 for t in tokens) - 1
@@ -664,7 +685,7 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
             rendered.append(" ".join(
                 f"{{\\k{karaoke[ti]}}}{tokens[ti]}" for ti in group
             ))
-        body = "\\N".join(rendered)
+        body = _clean_ass_body("\\N".join(rendered))
         # Если строка шире безопасной области (длинное слово или подставленный
         # системный шрифт), уменьшаем кегль этой реплики: текст остаётся в кадре.
         advance = _char_advance(info, size)
