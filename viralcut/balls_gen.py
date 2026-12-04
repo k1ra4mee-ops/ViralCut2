@@ -33,7 +33,7 @@ HEIGHT = 540
 FPS = 30
 SAMPLE_RATE = 48000
 
-MODES: Tuple[str, ...] = ("rings", "spiral", "grow", "honeycomb", "bubbles", "runner", "sand")
+MODES: Tuple[str, ...] = ("rings", "spiral", "grow", "honeycomb", "bubbles", "runner", "sand", "swarm")
 MODE_LABELS: Dict[str, str] = {
     "rings": "Кольца",
     "spiral": "Спираль",
@@ -42,6 +42,7 @@ MODE_LABELS: Dict[str, str] = {
     "bubbles": "Пузыри",
     "runner": "Раннер (дорожки)",
     "sand": "Песок",
+    "swarm": "Рой",
 }
 
 # Палитры в формате BGR (для OpenCV), от внутреннего/начального цвета к внешнему
@@ -1543,6 +1544,31 @@ def _iter_sand_frames(cfg: Dict[str, Any], rng: random.Random,
         yield frame
 
 
+def _iter_swarm_frames(cfg: Dict[str, Any], rng: random.Random,
+                       events: List[Tuple[float, str, int, float]]):
+    """Рой: десятки мелких шариков дрейфуют и отскакивают, палитровые цвета."""
+    palette = cfg["palette"]
+    speed = float(cfg["speed"])
+    n = int(cfg.get("ball_count") or 30) or 30
+    balls: List[Dict[str, Any]] = [{"x": rng.uniform(10, WIDTH - 10), "y": rng.uniform(10, HEIGHT - 10),
+                                    "vx": rng.uniform(-90, 90), "vy": rng.uniform(-90, 90),
+                                    "r": rng.uniform(5, 9), "c": _sample_palette(palette, rng.random())}
+                                   for _ in range(n)]
+    total = int(cfg["duration"] * FPS)
+    for f in range(total):
+        st = f / FPS
+        frame = np.full((HEIGHT, WIDTH, 3), 8, dtype=np.uint8)
+        for b in balls:
+            b["x"] += b["vx"] * speed / FPS
+            b["y"] += b["vy"] * speed / FPS
+            if b["x"] < b["r"]: b["x"] = b["r"]; b["vx"] = abs(b["vx"]); events.append((st, "bounce", 0, 0))
+            if b["x"] > WIDTH - b["r"]: b["x"] = WIDTH - b["r"]; b["vx"] = -abs(b["vx"])
+            if b["y"] < b["r"]: b["y"] = b["r"]; b["vy"] = abs(b["vy"]); events.append((st, "bounce", 0, 0))
+            if b["y"] > HEIGHT - b["r"]: b["y"] = HEIGHT - b["r"]; b["vy"] = -abs(b["vy"])
+            cv2.circle(frame, (int(b["x"]), int(b["y"])), max(1, int(b["r"])), b["c"], -1)
+        yield frame
+
+
 def generate_video(raw_config: Any, out_path: Path) -> Dict[str, Any]:
     """Генерирует MP4-видео «Шарики» по настройкам и сохраняет в `out_path`."""
     cfg = normalize_config(raw_config)
@@ -1566,6 +1592,8 @@ def generate_video(raw_config: Any, out_path: Path) -> Dict[str, Any]:
         frame_iter = _iter_runner_frames(cfg, rng, events)
     elif mode == "sand":
         frame_iter = _iter_sand_frames(cfg, rng, events)
+    elif mode == "swarm":
+        frame_iter = _iter_swarm_frames(cfg, rng, events)
     elif mode == "wavefield":
         frame_iter = _iter_wavefield_frames(cfg, rng, events)
     elif mode == "gridfield":

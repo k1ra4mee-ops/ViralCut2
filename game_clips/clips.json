@@ -6,6 +6,7 @@
   {"id":"zaipal_bubbles","name":"Пузыри","file":"zaipalki_bubbles.mp4","group":"balls","duration":25.0,"width":720,"height":540,"tags":["balls","bubbles"]},
   {"id":"zaipal_runner","name":"Раннер","file":"zaipalki_runner.mp4","group":"balls","duration":25.0,"width":720,"height":540,"tags":["balls","runner"]},
   {"id":"zaipal_sand","name":"Песок","file":"zaipalki_sand.mp4","group":"balls","duration":25.0,"width":720,"height":540,"tags":["balls","sand"]},
+  {"id":"zaipal_swarm","name":"Рой","file":"zaipalki_swarm.mp4","group":"balls","duration":25.0,"width":720,"height":540,"tags":["balls","swarm","рой"]},
   {"id":"game_1bb8c55fee","name":"Color Block (геймплей)","file":"game_1bb8c55fee.mp4","group":"video","duration":180.0,"width":960,"height":720,"tags":["gameplay"]},
   {"id":"game_c4f7bacc16","name":"Satisfying Slime (геймплей)","file":"game_c4f7bacc16.mp4","group":"video","duration":180.0,"width":960,"height":720,"tags":["gameplay"]},
   {"id":"game_9a0aa8f1e2","name":"Subway Surfers (геймплей)","file":"game_9a0aa8f1e2.mp4","group":"video","duration":180.0,"width":960,"height":720,"tags":["gameplay"]},
