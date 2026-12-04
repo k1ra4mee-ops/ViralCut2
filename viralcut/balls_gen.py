@@ -33,13 +33,15 @@ HEIGHT = 540
 FPS = 30
 SAMPLE_RATE = 48000
 
-MODES: Tuple[str, ...] = ("rings", "spiral", "grow", "honeycomb", "bubbles")
+MODES: Tuple[str, ...] = ("rings", "spiral", "grow", "honeycomb", "bubbles", "runner", "sand")
 MODE_LABELS: Dict[str, str] = {
     "rings": "Кольца",
     "spiral": "Спираль",
     "grow": "Растущий",
     "honeycomb": "Соты",
     "bubbles": "Пузыри",
+    "runner": "Раннер (дорожки)",
+    "sand": "Песок",
 }
 
 # Палитры в формате BGR (для OpenCV), от внутреннего/начального цвета к внешнему
@@ -1464,6 +1466,83 @@ def _iter_tunnel_frames(cfg: Dict[str, Any], rng: random.Random,
         yield frame
 
 
+def _iter_runner_frames(cfg: Dict[str, Any], rng: random.Random,
+                        events: List[Tuple[float, str, int, float]]):
+    """Раннер: шарик бежит вправо/прыгает, дорожки препятствий скроллят влево."""
+    palette = cfg["palette"]
+    speed = float(cfg["speed"])
+    ball_r = 15.0
+    bx, by = WIDTH * 0.3, HEIGHT * 0.5
+    vy = 0.0; gravity = 2600.0; on_ground = True
+    scroll = 0.0
+    lanes = [int(HEIGHT * 0.25), int(HEIGHT * 0.55), int(HEIGHT * 0.82)]
+    lane_idx = 1
+    obstacles: List[Dict[str, Any]] = []
+    total = int(cfg["duration"] * FPS)
+    for f in range(total):
+        st = f / FPS
+        frame = np.full((HEIGHT, WIDTH, 3), 9, dtype=np.uint8)
+        scroll += 110.0 * speed / FPS
+        while len(obstacles) < 6 and rng.random() < 0.35:
+            obstacles.append({"x": WIDTH + rng.uniform(0, 120), "w": rng.uniform(14, 26),
+                              "lane": rng.randint(0, len(lanes) - 1), "h": rng.uniform(18, 30)})
+        for o in obstacles:
+            o["x"] -= 110.0 * speed / FPS
+            ox, oy = int(o["x"]), lanes[int(o["lane"])]
+            cv2.rectangle(frame, (ox, oy), (ox + int(o["w"]), oy + int(o["h"])),
+                          _sample_palette(palette, (o["x"] / WIDTH + st * 0.1) % 1.0), -1)
+        obstacles[:] = [o for o in obstacles if o["x"] > -60]
+        if rng.random() < 0.02:
+            lane_idx = (lane_idx + 1) % len(lanes)
+        target_y = lanes[lane_idx] - ball_r
+        if abs(by - target_y) > 2:
+            by += (target_y - by) * 0.12
+        cv2.circle(frame, (int(bx), int(by)), int(ball_r), _sample_palette(palette, (st * 0.3) % 1.0), -1)
+        if rng.random() < 0.008:
+            events.append((st, "bounce", 0, 0))
+        yield frame
+
+
+def _iter_sand_frames(cfg: Dict[str, Any], rng: random.Random,
+                      events: List[Tuple[float, str, int, float]]):
+    """Песок: падающие крупинки накапливаются горкой (satisfying collapse)."""
+    palette = cfg["palette"]
+    speed = float(cfg["speed"])
+    surf = np.zeros((HEIGHT, WIDTH), dtype=np.uint8)
+    grains: List[Dict[str, Any]] = []
+    total = int(cfg["duration"] * FPS)
+    for f in range(total):
+        st = f / FPS
+        frame = np.full((HEIGHT, WIDTH, 3), 10, dtype=np.uint8)
+        if rng.random() < 0.7 * speed:
+            grains.append({"x": rng.uniform(20, WIDTH - 20), "y": -8.0, "vy": 0.0,
+                           "c": _sample_palette(palette, rng.random())})
+        g2 = []
+        for gr in grains:
+            gr["vy"] += 1400.0 * speed / FPS * 0.5
+            gr["y"] += gr["vy"] / FPS
+            ix, iy = int(gr["x"]), int(gr["y"])
+            landed = False
+            if iy >= HEIGHT - 1:
+                iy = HEIGHT - 1; landed = True
+            elif surf[iy + 1, ix] > 0 or surf[iy + 1, min(WIDTH - 1, ix + 1)] > 0 or surf[iy + 1, max(0, ix - 1)] > 0:
+                landed = True
+            if landed:
+                mx, my = ix, iy
+                while my > 0 and surf[my - 1, mx] == 0:
+                    my -= 1
+                if 0 <= my < HEIGHT and 0 <= mx < WIDTH:
+                    surf[my, mx] = 1
+                    cv2.circle(frame, (mx, my), 1, gr["c"], -1)
+            else:
+                cv2.circle(frame, (ix, iy), 1, gr["c"], -1)
+                g2.append(gr)
+        grains = g2
+        if rng.random() < 0.02:
+            events.append((st, "bounce", 0, 0))
+        yield frame
+
+
 def generate_video(raw_config: Any, out_path: Path) -> Dict[str, Any]:
     """Генерирует MP4-видео «Шарики» по настройкам и сохраняет в `out_path`."""
     cfg = normalize_config(raw_config)
@@ -1483,6 +1562,10 @@ def generate_video(raw_config: Any, out_path: Path) -> Dict[str, Any]:
         frame_iter = _iter_honeycomb_frames(cfg, rng, events)
     elif mode == "bubbles":
         frame_iter = _iter_bubbles_frames(cfg, rng, events)
+    elif mode == "runner":
+        frame_iter = _iter_runner_frames(cfg, rng, events)
+    elif mode == "sand":
+        frame_iter = _iter_sand_frames(cfg, rng, events)
     elif mode == "wavefield":
         frame_iter = _iter_wavefield_frames(cfg, rng, events)
     elif mode == "gridfield":
