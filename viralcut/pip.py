@@ -71,7 +71,7 @@ def _corner(cx: float, cy: float, w: int, h: int) -> str:
 
 
 def detect_facecam(source: Path, start: float = 0.0, end: Optional[float] = None,
-                   samples: int = 24) -> Optional[Dict[str, Any]]:
+                   moments: int = 12) -> Optional[Dict[str, Any]]:
     """Возвращает координаты окна стримера в пикселях исходника или None.
 
     Ключевое отличие камеры стримера от лица в игре: она **не двигается**.
@@ -93,11 +93,13 @@ def detect_facecam(source: Path, start: float = 0.0, end: Optional[float] = None
     if not cap.isOpened():
         return None
     det, kind = _detector()
-    moments = 8
-    rng = random.Random(7)
+    moments_now = max(4, int(moments))
+    rng = random.Random(int.from_bytes(os.urandom(4), "little") & 0x7FFFFFFF)
     duration_span = max(1e-6, end - start)
-    timestamps = [start + duration_span * (i + 0.5 + rng.uniform(-0.12, 0.12)) / moments for i in range(moments)]
-    timestamps += [start + duration_span * rng.uniform(0.02, 0.98) for _ in range(rng.randint(2, 4))]
+    timestamps = [start + duration_span * (i + 0.5 + rng.uniform(-0.14, 0.14)) / moments_now for i in range(moments_now)]
+    extra = rng.randint(3, 6)
+    timestamps += [start + duration_span * rng.uniform(0.02, 0.98) for _ in range(extra)]
+    timestamps = sorted(set(round(t, 3) for t in timestamps))
     width, height = int(info["width"]), int(info["height"])
     boxes: List[Tuple[float, float, float, float]] = []
     try:
@@ -158,21 +160,24 @@ def detect_facecam(source: Path, start: float = 0.0, end: Optional[float] = None
             best_score = score
             best = (cluster, coverage, spread)
 
-    moved = best is None
-    if best is None:
-        # Стример переносил окно камеры (боксы разъехались). Агрегируем устойчиво:
-        # медианный центр и медианный размер по всем наблюдениям → рамка всегда
-        # содержит вебку, даже если она двигалась по ходу стрима.
-        cxs = [b[0] + b[2] / 2 for b in boxes]
-        cys = [b[1] + b[3] / 2 for b in boxes]
-        ws = [b[2] for b in boxes]
-        hs = [b[3] for b in boxes]
-        mid = len(boxes) // 2
-        mcx, mcy = sorted(cxs)[mid], sorted(cys)[mid]
-        mw, mh = sorted(ws)[mid], sorted(hs)[mid]
-        mfx = max(0.0, mcx - mw / 2)
-        mfy = max(0.0, mcy - mh / 2)
-        best = ({"cx": mcx, "cy": mcy, "items": [(mfx, mfy, mw, mh)]}, len(boxes) / len(timestamps), 0.5)
+    moved = best is None or coverage < 0.45
+    moments_rects: List[Dict[str, Any]] = []
+    if best is not None and not moved:
+        for (fx, fy, fw, fh) in best[0]["items"]:
+            moments_rects.append({"x": max(0, int(fx)), "y": max(0, int(fy)), "w": int(fw), "h": int(fh)})
+    else:
+        moved = True
+        min_x = min(b[0] for b in boxes)
+        min_y = min(b[1] for b in boxes)
+        max_x = max(b[0] + b[2] for b in boxes)
+        max_y = max(b[1] + b[3] for b in boxes)
+        bw = max(40, int(max_x - min_x))
+        bh = max(40, int(max_y - min_y))
+        pad_x = int(bw * 0.12)
+        pad_y = int(bh * 0.12)
+        union = (max(0, min_x - pad_x), max(0, min_y - pad_y), min(width, bw + 2 * pad_x), min(height, bh + 2 * pad_y))
+        best = ({"cx": min_x + bw / 2, "cy": min_y + bh / 2, "items": [union]}, len(boxes) / len(timestamps), 0.5)
+        moments_rects = [{"x": union[0], "y": union[1], "w": union[2], "h": union[3]}]
 
     cluster, coverage, spread = best
     items = cluster["items"]
@@ -207,7 +212,8 @@ def detect_facecam(source: Path, start: float = 0.0, end: Optional[float] = None
         "corner": _corner(cx, cy, width, height),
         "coverage": round(coverage, 2),
         "drift": round(spread * 100, 1),
-        "source": [width, height],
+        "moved": moved,
+        "moments": moments_rects,
     }
 
 
