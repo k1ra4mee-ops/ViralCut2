@@ -1819,7 +1819,7 @@
                   <div>
                     <div class="hint" style="margin-bottom:5px">Режим физики</div>
                     <div class="chip-row">
-                      ${[["rings", "Кольца"], ["spiral", "Спираль"], ["grow", "Растущий"]].map(([m, lbl]) => `<button class="mini-chip ${bg.mode === m ? "active" : ""}" data-set-bmode="${m}" type="button">${lbl}</button>`).join("")}
+                      ${[["rings","Кольца"],["spiral","Спираль"],["grow","Растущий"],["honeycomb","Соты"],["bubbles","Пузыри"],["runner","Раннер"],["sand","Песок"],["swarm","Рой"],["circuit","Схема"],["boids","Стая"],["ripple","Круги"],["firefly","Светлячки"]].map(([m, lbl]) => `<button class="mini-chip ${bg.mode === m ? "active" : ""}" data-set-bmode="${m}" type="button">${lbl}</button>`).join("")}
                     </div>
                   </div>
                   <div>
