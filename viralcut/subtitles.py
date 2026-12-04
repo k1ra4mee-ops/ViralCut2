@@ -6,6 +6,14 @@ from typing import Any, Dict, List, Optional
 
 from .utils import ass_time
 
+
+def _ass_time_cs(cs: int) -> str:
+    total = max(0, int(cs))
+    hours, rem = divmod(total, 360000)
+    minutes, rem = divmod(rem, 6000)
+    secs, centi = divmod(rem, 100)
+    return f"{hours}:{minutes:02d}:{secs:02d}.{centi:02d}"
+
 PLAY_W, PLAY_H = 1080, 1920
 
 ASPECT_RES = {
@@ -609,12 +617,23 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
     cues = _cues(local, max_chars=cue_chars, max_words=max_words, max_gap=float(preset["max_gap"]))
     cues = _merge_short_cues(cues, clip_len, cue_chars, max_words)
     fade_in, fade_out = preset["fade"]
+    clip_end_cs = max(1, int(round(clip_len * 100)))
+    last_sub_end_cs = 0
     for index, cue in enumerate(cues):
-        cue_start = cue[0]["start"]
+        raw_cue_start_cs = int(round(cue[0]["start"] * 100))
+        cue_start_cs = max(last_sub_end_cs, raw_cue_start_cs)
         spoken_end = max(word["end"] for word in cue)
         next_start = cues[index + 1][0]["start"] if index + 1 < len(cues) else clip_len
-        cue_end = min(next_start, max(spoken_end + float(preset["hold"]),
-                                     cue_start + float(preset["min_cue"])))
+        next_start_cs = min(clip_end_cs, int(round(next_start * 100)))
+        desired_end_cs = int(round(max(
+            spoken_end + float(preset["hold"]),
+            (cue_start_cs / 100.0) + float(preset["min_cue"]),
+        ) * 100))
+        cue_end_cs = min(next_start_cs, desired_end_cs)
+        if cue_end_cs <= cue_start_cs:
+            continue
+        cue_start = cue_start_cs / 100.0
+        cue_end = cue_end_cs / 100.0
         tokens = [w["word"] for w in cue]
         # перенос строк: 1–2 строки, сбалансированные по ширине
         line_groups = [[i for i in range(len(tokens))]]
@@ -662,29 +681,42 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
         fade_limit = max(0, round((cue_end - cue_start) * 200))
         pos_eff = pos
 
-        def _emit_line(ev_start: float, ev_end: float, ev_pos: str, ev_tags: str, ev_body: str) -> None:
+        def _emit_line_cs(ev_start_cs: int, ev_end_cs: int, ev_pos: str, ev_tags: str, ev_body: str) -> None:
+            if ev_end_cs <= ev_start_cs:
+                return
+            ts0 = _ass_time_cs(ev_start_cs)
+            ts1 = _ass_time_cs(ev_end_cs)
             if style_kind == "neon":
                 glow_bord = max(6, outline + 5)
                 events.append(
-                    f"Dialogue: 0,{ass_time(ev_start)},{ass_time(ev_end)},Sub,,0,0,0,,"
+                    f"Dialogue: 0,{ts0},{ts1},Sub,,0,0,0,,"
                     f"{{{ev_pos}{ev_tags}\\1a&HFF&\\3c{accent_color}\\bord{glow_bord}\\blur6\\shad0}}{ev_body}"
                 )
                 events.append(
-                    f"Dialogue: 1,{ass_time(ev_start)},{ass_time(ev_end)},Sub,,0,0,0,,"
+                    f"Dialogue: 1,{ts0},{ts1},Sub,,0,0,0,,"
                     f"{{{ev_pos}{ev_tags}}}{ev_body}"
                 )
             else:
                 events.append(
-                    f"Dialogue: 0,{ass_time(ev_start)},{ass_time(ev_end)},Sub,,0,0,0,,"
+                    f"Dialogue: 0,{ts0},{ts1},Sub,,0,0,0,,"
                     f"{{{ev_pos}{ev_tags}}}{ev_body}"
                 )
 
         if anim == "wordpop":
-            # Пословное динамичное выделение: активное слово вспыхивает цветом акцента и пружинисто увеличивается.
+            # Пословное динамичное выделение со строгим запретом перекрытия интервалов (в сантисекундах).
+            cur_cs = cue_start_cs
             for wi, word in enumerate(cue):
-                w_start = cue_start if wi == 0 else max(cue_start, float(word["start"]))
-                nxt_start = float(cue[wi + 1]["start"]) if wi + 1 < len(cue) else cue_end
-                w_end = max(w_start + 0.04, min(cue_end, nxt_start))
+                if cur_cs >= cue_end_cs:
+                    break
+                w_start_cs = cur_cs if wi == 0 else max(cur_cs, min(cue_end_cs, int(round(float(word["start"]) * 100))))
+                if wi + 1 < len(cue):
+                    raw_nxt_cs = int(round(float(cue[wi + 1]["start"]) * 100))
+                    w_end_cs = min(cue_end_cs, max(w_start_cs, raw_nxt_cs))
+                else:
+                    w_end_cs = cue_end_cs
+                if w_end_cs <= w_start_cs:
+                    continue
+                cur_cs = w_end_cs
                 wp_lines: List[str] = []
                 for group in line_groups:
                     line_parts: List[str] = []
@@ -701,12 +733,14 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
                             line_parts.append(f"{{\\1c&H00D4D4D8&}}{tok}")
                     wp_lines.append(" ".join(line_parts))
                 wp_body = "\\N".join(wp_lines)
-                fi = min(65, max(0, round((w_end - w_start) * 400))) if wi == 0 else 0
-                fo = min(90, max(0, round((w_end - w_start) * 400))) if wi == len(cue) - 1 else 0
+                dur_s = (w_end_cs - w_start_cs) / 100.0
+                fi = min(65, max(0, round(dur_s * 400))) if wi == 0 else 0
+                fo = min(90, max(0, round(dur_s * 400))) if wi == len(cue) - 1 else 0
                 fad_tag = f"\\fad({fi},{fo})" if (fi or fo) else ""
                 intro_scale = "\\fscx90\\fscy90\\t(0,90,\\fscx100\\fscy100)" if wi == 0 else ""
                 wp_tags = f"{fad_tag}{size_tag}{style_blur}{intro_scale}"
-                _emit_line(w_start, w_end, pos_eff, wp_tags, wp_body)
+                _emit_line_cs(w_start_cs, w_end_cs, pos_eff, wp_tags, wp_body)
+            last_sub_end_cs = max(last_sub_end_cs, cur_cs)
             continue
 
         if anim == "none":
@@ -731,6 +765,7 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
             tags = (f"\\fad({min(fade_in, fade_limit)},{min(fade_out, fade_limit)})"
                     f"{size_tag}{style_blur}"
                     f"\\fscx84\\fscy84\\t(0,95,\\fscx109\\fscy109)\\t(95,185,\\fscx100\\fscy100)")
-        _emit_line(cue_start, cue_end, pos_eff, tags, body)
+        _emit_line_cs(cue_start_cs, cue_end_cs, pos_eff, tags, body)
+        last_sub_end_cs = max(last_sub_end_cs, cue_end_cs)
 
     return header + "\n".join(events) + "\n"

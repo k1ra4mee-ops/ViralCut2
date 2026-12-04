@@ -1385,8 +1385,9 @@ def rerender_clip(clip_id: str, payload: Dict[str, Any],
                 "sub_size", "sub_font", "sub_position", "sub_offset", "sub_free", "sub_speed",
                 "sub_anim", "sub_style", "sub_outline", "sub_outline_width", "sub_outline_color",
                 "cut_pauses", "game_layer", "watermark", "intro_asset_id", "outro_asset_id",
-                "bgm", "punch_in_zoom", "auto_dual_split", "speed", "loudnorm",
-                "banner_overlay", "banner_start", "banner_hold", "banner_fade", "banner_bottom"):
+                "bgm", "punch_in_zoom", "auto_dual_split", "speed", "loudnorm", "pip",
+                "auto_stream_split", "banner_overlay", "banner_start", "banner_hold",
+                "banner_fade", "banner_bottom"):
         if key in payload and payload[key] is not None:
             settings[key] = payload[key]
     if "game_layer" in payload and payload["game_layer"] is None:

@@ -4808,3 +4808,7 @@ progress.progress-ring::-moz-progress-bar {
 .perf-mode .btn-ghost, .perf-mode .mini-chip, .perf-mode .chip-row, .perf-mode .hint, .perf-mode .studio-more { display:none; }
 body.perf-mode .studio-card > :not(:first-child), body.perf-mode .insp-card > :not(:first-child) { display:none; }
 .perf-mode .studio-grid, .perf-mode .mega-editor { gap:8px; }
+
+/* v2.2.1: вертикальный 9:16 плеер не перекрывает паузу/таймлайн на малых экранах */
+.editor-video, .workbench .tmpl-stage, .editor-preview .editor-video { max-height: 70vh; }
+.workbench .tmpl-stage[data-aspect="9:16"], .editor-preview .editor-video[data-aspect="9:16"] { width: min(100% - 20px, 235px); margin: 14px auto 4px; }
