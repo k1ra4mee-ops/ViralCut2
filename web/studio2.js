@@ -2829,6 +2829,7 @@
     const projectTitle = esc(project.title || project.url);
     const pid = project.id;
     const readyClip = detail.clips.find((c) => c.status === "ready");
+    const clipsReady = Array.isArray(detail.clips) ? detail.clips.filter((c) => c.status === "ready").length : 0;
     const previewSrc = project.source_url || (readyClip ? `/media/${pid}/clips/clip_${String(readyClip.idx + 1).padStart(2, "0")}.mp4?v=${Math.round(readyClip.updated_at || 0)}` : "");
 
     return `
