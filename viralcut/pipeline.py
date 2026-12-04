@@ -71,7 +71,7 @@ DEFAULT_OPTIONS: Dict[str, Any] = {
     "game_layer": None,
     "game_pool": None,
     "randomize_game_layer": False,
-    "auto_generate_per_clip": False,
+    "auto_generate_per_clip": True,
     "generator_mode": "",
     "watermark": None,
     "intro_asset_id": "",
@@ -985,9 +985,14 @@ def process_project(pid: str) -> None:
                     exclude_ids=[last_game_id] if last_game_id else None,
                 )
                 if picked_gl:
-                    if opts.get("auto_generate_per_clip") and isinstance(picked_gl.get("generator_config"), dict):
+                    if opts.get("auto_generate_per_clip") and getattr(_gl, "generate_ball_clip", None):
                         try:
-                            gen_cfg = dict(picked_gl["generator_config"])
+                            gen_cfg = dict(picked_gl["generator_config"]) if isinstance(picked_gl.get("generator_config"), dict) else {}
+                            if not gen_cfg:
+                                from . import balls_gen as _bg
+                                modes = list(_bg.MODES)
+                                mode = modes[int(round(time.time() * 1000)) % len(modes)]
+                                gen_cfg = {"mode": mode, "palette": "neon_cyber", "duration": max(20, int(float(cand["end"]) - float(cand["start"]))), "ball_count": max(2, int((float(cand["end"]) - float(cand["start"])) / 8)), "ball_size": 11, "speed": 1.0, "gravity": 1.0, "sound": True, "seed": int((float(cand["start"]) * 97 + float(cand["end"]) * 37) % 9999)}
                             if opts.get("generator_mode"):
                                 gen_cfg["mode"] = opts["generator_mode"]
                             new_clip = _gl.generate_ball_clip(gen_cfg)
