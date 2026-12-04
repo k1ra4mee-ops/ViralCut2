@@ -459,6 +459,85 @@
   /* ---------------- 1. Dashboard (Главная) ---------------- */
 
   function dashboardHTML() {
+    const recent = (window.krlzState.projects || []).slice(0, 6);
+    const clips = (ui.gameClips || []).slice(0, 6);
+    const streamers = (window.krlzState.settingsData?.streamers || []).slice(0, 8);
+
+    const recentTiles = recent.length ? recent.map((p) => {
+      const st = statusInfo(p.status);
+      return `<div class="tile tile-live" data-open-pid="${p.id}">
+        <div class="tile-avatar">${esc((p.title || p.url || "?").charAt(0).toUpperCase())}</div>
+        <div class="tile-body">
+          <div class="tile-title">${esc(p.title || p.url)}</div>
+          <div class="tile-sub">${Number(p.clips_count ?? 0)} ${plural(Number(p.clips_count ?? 0), "клип", "клипа", "клипов")} · ${esc(st.text)}</div>
+        </div>
+      </div>`;
+    }).join("") : `<div class="hint">Проектов пока нет — создайте новый.</div>`;
+
+    const clipTiles = clips.length ? clips.map((c) => `<div class="tile tile-off">
+        <div class="tile-avatar">${esc((c.name || "?").charAt(0).toUpperCase())}</div>
+        <div class="tile-body">
+          <div class="tile-title">${esc(c.name)}</div>
+          <div class="tile-sub">${c.duration ? `${c.duration} с` : "Слой игры"}</div>
+        </div>
+      </div>`).join("") : `<div class="hint">Залипашек пока нет.</div>`;
+
+    const streamerRows = streamers.length ? streamers.map((s) => {
+      const name = String(s.name || s.login || s.id || "стример");
+      const initial = name.charAt(0).toUpperCase() || "?";
+      return `<div class="tracker-row">
+        <div class="tile-avatar">${esc(initial)}</div>
+        <div class="tile-body">
+          <div class="tile-title">${esc(name)}</div>
+          <div class="tile-sub">${s.live ? "Эфир" : "Офлайн"}</div>
+        </div>
+      </div>`;
+    }).join("") : `<div class="hint">Стримеры не настроены.</div>`;
+
+    return `
+      <section class="page-head">
+        <div>
+          <h1>Студия</h1>
+          <p>Последние проекты, залипалки и стримеры — в одном месте.</p>
+        </div>
+        <button class="btn-primary" id="dashNewBtn" type="button" style="display:inline-flex;align-items:center;gap:7px">${SVG.plus}<span>Новый проект</span></button>
+      </section>
+
+      <div class="studio-grid">
+        <div class="studio-card">
+          <div class="card-title-row"><h2>Последние проекты</h2></div>
+          <div class="tile-grid">${recentTiles}</div>
+        </div>
+
+        <div class="studio-card">
+          <div class="card-title-row"><h2>Залипалки</h2></div>
+          <div class="tile-grid">${clipTiles}</div>
+        </div>
+
+        <div class="studio-card">
+          <div class="card-title-row"><h2>Стримеры</h2></div>
+          <div class="tracker-list">${streamerRows}</div>
+        </div>
+
+        <div class="studio-card">
+          <div class="card-title-row"><h2>Действия</h2></div>
+          <div class="tile-grid">
+            <button class="tile tile-live" id="dashNewTileBtn" type="button">
+              <div class="tile-avatar">+</div>
+              <div class="tile-body">
+                <div class="tile-title">Новый проект</div>
+                <div class="tile-sub">Выбрать источник и режим</div>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ---------------- 1b. Legacy dashboard (kept for onSystem rings) ---------------- */
+
+  function dashboardLegacyHTML() {
     const sys = window.krlzState.sysData || {};
     const cpu = Math.round(sys.cpu || 0);
     const gpuPct = Math.round(sys.gpu?.percent || 0);
@@ -606,6 +685,7 @@
 
   function bindDashboard() {
     $("#dashNewBtn")?.addEventListener("click", () => navigate("new"));
+    $("#dashNewTileBtn")?.addEventListener("click", () => navigate("new"));
     $("#dashAllProjBtn")?.addEventListener("click", () => navigate("projects"));
     $("#dashQueueBtn")?.addEventListener("click", () => navigate("queue"));
     $("#dashThemeBtn")?.addEventListener("click", () => navigate("settings"));
@@ -2004,6 +2084,7 @@
     if ((window.krlzState.whisperData?.models || []).some((m) => m.downloading)) {
       startWhisperPoll();
     }
+    startStreamerPoll();
 
     // Brand Kits & Assets bindings
     $("#kitCreateBtn")?.addEventListener("click", async () => {
@@ -2297,6 +2378,16 @@
         window.krlzToast(`Discord подключён: ${res.username || "bot"}`);
       } catch (err) { window.krlzToast(err.message, "err"); }
     });
+  }
+
+  function startStreamerPoll() {
+    if (ui.streamerPoll) return;
+    ui.streamerPoll = setInterval(() => {
+      if (document.body.classList.contains("perf-mode")) return;
+      const streamers = window.krlzState.settingsData?.streamers;
+      if (!Array.isArray(streamers) || !streamers.length) return;
+      window.krlzApi("/api/streamer/status").catch(() => {});
+    }, 60000);
   }
 
   function startWhisperPoll() {
@@ -2722,7 +2813,19 @@
     const autoDualSplit = opts.auto_dual_split !== false;
     const punchInZoom = Boolean(opts.punch_in_zoom);
 
-    const clipsReady = detail.clips.filter((c) => c.status === "ready").length;
+    const textOverlays = Array.isArray(opts.text_overlays) ? opts.text_overlays : [];
+    const bannerPath = opts.banner_overlay || "";
+    const bannerLoop = Boolean(opts.banner_loop);
+    const toRows = textOverlays.map((o, i) => `
+      <div class="to-row" data-idx="${i}">
+        <input class="to-text" value="${esc(o.text || "")}" placeholder="Текст" />
+        <input class="to-x" type="number" min="0" max="100" value="${Math.round((o.x || 0) * 100)}" />
+        <input class="to-y" type="number" min="0" max="100" value="${Math.round((o.y || 0) * 100)}" />
+        <input class="to-size" type="number" min="40" max="200" value="${o.size || 100}" />
+        <input class="to-color" type="color" value="${esc(o.color || "#ffd60a")}" />
+        <button class="to-del mini-chip" type="button">✕</button>
+      </div>`).join("");
+    const perf = document.body.classList.contains("perf-mode");
     const projectTitle = esc(project.title || project.url);
     const pid = project.id;
     const readyClip = detail.clips.find((c) => c.status === "ready");
@@ -2912,11 +3015,24 @@
             </div>
           </section>
 
-          <section class="studio-card">
-            <div class="insp-card-head"><h4>Экспорт и качество</h4></div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:var(--muted)">
-              <label>
-                Скорость: <b id="pdSpeedVal">${speed === 1.0 ? "1×" : `${speed}×`}</b>
+      <section class="studio-card">
+        <div class="insp-card-head"><h4>Текст-слой</h4></div>
+        <div id="toRows">${toRows || '<div class="hint">Нет текстовых слоёв.</div>'}</div>
+        <button class="mini-chip" id="toAdd" type="button">+ Добавить строку</button>
+      </section>
+      <section class="studio-card">
+        <div class="insp-card-head"><h4>Баннер</h4></div>
+        <div class="set-row">
+          <input id="bannerPath" type="text" value="${esc(bannerPath)}" placeholder="Путь к баннеру (MP4/PNG/JPG)" readonly />
+          <button class="mini-chip" id="bannerPick" type="button">Выбрать файл</button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="bannerLoop" ${bannerLoop ? "checked" : ""} /><span class="track"></span><span>Зациклить баннер</span></label>
+      </section>
+      <section class="studio-card">
+        <div class="insp-card-head"><h4>Экспорт и качество</h4></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:var(--muted)">
+          <label>
+            Скорость: <b id="pdSpeedVal">${speed === 1.0 ? "1×" : `${speed}×`}</b>
                 <div class="chip-row" style="margin-top:4px">
                   ${[0.8, 0.9, 1.0, 1.1, 1.2, 1.35, 1.5].map((sp) => `<button class="mini-chip ${Math.abs(speed - sp) < 0.01 ? "active" : ""}" data-pd-speed="${sp}" type="button">${sp === 1.0 ? "1×" : `${sp}×`}</button>`).join("")}
                 </div>
@@ -2976,6 +3092,15 @@
       streamContentFit: ($(".chip-row [data-pd-sfit].active")?.[0]?.dataset?.pdSfit) || "cover",
       streamCamCorner: $("#pdStreamCorner")?.value || "",
       streamCam: streamSplit.cam,
+      text_overlays: (Array.isArray(opts.text_overlays) ? opts.text_overlays : []).map((o) => ({
+        text: String(o.text || ""),
+        x: Number(o.x) || 0,
+        y: Number(o.y) || 0,
+        size: Number(o.size) || 100,
+        color: String(o.color || "yellow"),
+      })),
+      banner_overlay: opts.banner_overlay || "",
+      banner_loop: Boolean(opts.banner_loop),
       gameEnabled: $("#pdGameEnabled")?.checked,
       gameGroup: pdGameGroup,
       gameSplit: ($(".chip-row [data-pd-gsplit].active")?.[0]?.dataset?.pdGsplit) || "60/40",
@@ -3334,6 +3459,16 @@
       btn.textContent = "Запускаю рендер…";
       try {
         const s = getState();
+        const toRows = Array.from($$("#toRows .to-row", modalEl));
+        const textOverlays = toRows.map((row) => ({
+          text: row.querySelector(".to-text")?.value || "",
+          x: (Number(row.querySelector(".to-x")?.value) || 0) / 100,
+          y: (Number(row.querySelector(".to-y")?.value) || 0) / 100,
+          size: Number(row.querySelector(".to-size")?.value) || 100,
+          color: row.querySelector(".to-color")?.value || "yellow",
+        })).filter((o) => o.text.trim());
+        const bannerPath = ($("#bannerPath", modalEl)?.value || "").trim();
+        const bannerLoop = $("#bannerLoop", modalEl)?.checked === true;
         const payload = {
           subtitles: s.subtitles,
           show_hook: s.showHook,
@@ -3369,6 +3504,9 @@
           punch_in_zoom: s.punchInZoom,
           auto_dual_split: s.autoDualSplit,
           auto_stream_split: s.streamSplitEnabled,
+          text_overlays: textOverlays.length ? textOverlays : [],
+          banner_overlay: bannerPath || null,
+          banner_loop: bannerLoop,
           pip: s.streamSplitEnabled ? {
             enabled: true,
             layout: "split_top",
@@ -3443,6 +3581,9 @@
     } else if (window.krlzState.nav === "settings") {
       main.innerHTML = settingsPageHTML();
       bindSettingsPage();
+    } else if (window.krlzState.nav === "dashboard") {
+      main.innerHTML = window.KRLZ2.dashboardHTML();
+      bindDashboard();
     } else {
       main.innerHTML = dashboardHTML();
       bindDashboard();
@@ -3471,10 +3612,11 @@
     if (!window.krlzState.current) renderNavView(true);
   }
 
-  window.KRLZ2 = {
+    window.KRLZ2 = {
     init,
     navigate,
     renderNavView,
+    dashboardHTML,
     renameProject,
     applyTheme,
     clearNewUrl: () => { ui.newUrl = ""; },

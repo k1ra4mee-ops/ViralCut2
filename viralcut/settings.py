@@ -59,6 +59,7 @@ DEFAULTS: Dict[str, Any] = {
     "tt_client_key": "",
     "tt_client_secret": "",
     "tt_access_token": "",
+    "streamers": "",
 }
 _LOCK = threading.Lock()
 
@@ -236,5 +237,7 @@ def update(patch: Dict[str, Any]) -> Dict[str, Any]:
         for tt_key in ("tt_client_key", "tt_client_secret", "tt_access_token"):
             if tt_key in patch:
                 data[tt_key] = str(patch[tt_key] or "").strip()[:512]
+        if "streamers" in patch:
+            data["streamers"] = str(patch["streamers"] or "").strip()[:2000]
         _save(data)
     return get()

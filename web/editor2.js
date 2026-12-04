@@ -210,7 +210,15 @@
         cam_corner: s.pip?.cam_corner || "",
         cam: s.pip?.cam || null,
       },
-      watermark: s.watermark && typeof s.watermark === "object" ? { ...s.watermark } : null,
+      text_overlays: Array.isArray(s.text_overlays) ? s.text_overlays.map((o) => ({
+        text: String(o.text || ""),
+        x: Number(o.x) || 0,
+        y: Number(o.y) || 0,
+        size: Number(o.size) || 100,
+        color: String(o.color || "yellow"),
+      })) : [],
+      banner_overlay: s.banner_overlay || null,
+      banner_loop: Boolean(s.banner_loop),
       introAssetId: String(s.intro_asset_id || ""),
       outroAssetId: String(s.outro_asset_id || ""),
       keepWatermark: Boolean(s.watermark && typeof s.watermark === "object" && s.watermark.enabled && s.watermark.asset_id),
@@ -1904,6 +1912,9 @@
       else if (ed.outroAssetId) payload.outro_asset_id = ed.outroAssetId;
       if (ed.textDirty) payload.text = ed.text;
       if (ed.subFree) payload.sub_free = ed.subFree;
+      if (Array.isArray(ed.textOverlays) && ed.textOverlays.length) payload.text_overlays = ed.textOverlays;
+      if (ed.bannerOverlay) payload.banner_overlay = ed.bannerOverlay;
+      payload.banner_loop = Boolean(ed.bannerLoop);
       return payload;
     }
 

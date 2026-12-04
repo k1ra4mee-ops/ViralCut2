@@ -28,7 +28,8 @@ STYLE_KEYS = (
     "sub_speed", "sub_anim", "sub_outline", "sub_outline_width",
     "sub_outline_color", "cut_pauses", "game_layer",
     "watermark", "intro_asset_id", "outro_asset_id", "bgm",
-    "punch_in_zoom", "auto_dual_split",
+    "punch_in_zoom", "auto_dual_split", "text_overlays", "banner_overlay",
+    "banner_start", "banner_hold", "banner_fade", "banner_bottom",
 )
 
 AI_PRESET_PROMPTS: Dict[str, str] = {
@@ -99,6 +100,7 @@ DEFAULT_OPTIONS: Dict[str, Any] = {
     "banner_hold": 3.0,
     "banner_fade": 0.4,
     "banner_bottom": 150,
+    "text_overlays": [],
     # ИИ-режим: модель сама выбирает вирусные моменты по заданию пользователя
     "ai_mode": False,
     "ai_prompt": "",
@@ -143,7 +145,11 @@ def normalize_options(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         opts["banner_bottom"] = max(0, int(opts.get("banner_bottom", 150)))
     except (TypeError, ValueError):
         opts["banner_bottom"] = 150
-    opts["banner_overlay"] = str(opts.get("banner_overlay") or "").strip()
+    text_overlays = _normalize_text_overlays(opts.get("text_overlays"))
+    if text_overlays:
+        opts["text_overlays"] = text_overlays
+    else:
+        opts["text_overlays"] = []
     try:
         opts["count"] = int(opts["count"])
     except Exception:
@@ -420,6 +426,54 @@ def pip_options(opts: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return _pip.normalize_pip_config((opts or {}).get("pip"))
 
 
+def _clamp_banner_float(value: Any, default: float) -> float:
+    try:
+        return round(max(0.0, min(60.0, float(value))), 3)
+    except (TypeError, ValueError):
+        return default
+
+
+def _clamp_banner_int(value: Any, default: int) -> int:
+    try:
+        return max(0, min(4096, int(value)))
+    except (TypeError, ValueError):
+        return default
+
+
+def _normalize_text_overlays(raw: Any) -> List[Dict[str, Any]]:
+    """Приводит text_overlays к строгой схеме; пропускает невалидные записи."""
+    out: List[Dict[str, Any]] = []
+    if isinstance(raw, (list, tuple)):
+        for ov in raw:
+            if not isinstance(ov, dict):
+                continue
+            try:
+                x = float(ov.get("x", 0.05))
+            except (TypeError, ValueError):
+                x = 0.05
+            try:
+                y = float(ov.get("y", 0.85))
+            except (TypeError, ValueError):
+                y = 0.85
+            try:
+                size = int(ov.get("size", 48))
+            except (TypeError, ValueError):
+                size = 48
+            out.append({
+                "text": str(ov.get("text") or "")[:200],
+                "x": round(max(0.0, min(1.0, x)), 4),
+                "y": round(max(0.0, min(1.0, y)), 4),
+                "size": max(10, min(200, size)),
+                "color": str(ov.get("color") or "#FFFFFF")[:32],
+                "font": str(ov.get("font") or "montserrat")[:48],
+                "align": str(ov.get("align") or "left")[:16],
+                "shadow": bool(ov.get("shadow", True)),
+                "animated": bool(ov.get("animated", False)),
+                "loop": bool(ov.get("loop", False)),
+            })
+    return out
+
+
 def _clip_settings(opts: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "aspect": opts["aspect"], "mode": opts["mode"], "subtitles": opts["subtitles"],
@@ -444,6 +498,12 @@ def _clip_settings(opts: Dict[str, Any]) -> Dict[str, Any]:
         "segments": bool(opts.get("segments")), "cut_pauses": bool(opts.get("cut_pauses")),
         "speed": round(max(0.8, min(1.5, float(opts.get("speed", 1.0)))), 2),
         "loudnorm": bool(opts.get("loudnorm", True)),
+        "text_overlays": _normalize_text_overlays(opts.get("text_overlays")),
+        "banner_overlay": str(opts.get("banner_overlay") or "").strip(),
+        "banner_start": _clamp_banner_float(opts.get("banner_start"), 4.0),
+        "banner_hold": _clamp_banner_float(opts.get("banner_hold"), 3.0),
+        "banner_fade": _clamp_banner_float(opts.get("banner_fade"), 0.4),
+        "banner_bottom": _clamp_banner_int(opts.get("banner_bottom"), 150),
     }
 
 

@@ -725,6 +725,9 @@ function heroOptions() {
     watermark: state.opts.watermark || null,
     intro_asset_id: state.opts.introAssetId || "",
     outro_asset_id: state.opts.outroAssetId || "",
+    banner_overlay: state.opts.bannerOverlay || null,
+    text_overlays: Array.isArray(state.opts.textOverlays) ? state.opts.textOverlays : [],
+    banner_loop: Boolean(state.opts.bannerLoop),
     game_pool: state.opts.gamePool || null,
     bgm: state.opts.bgm || null,
     punch_in_zoom: Boolean(state.opts.punchInZoom),
@@ -1900,6 +1903,19 @@ async function openPostDownloadConfig(pid) {
 
   window.KRLZ2.bindPostDownloadPanel(modalEl, project, detail, async (payload) => {
     try {
+      const rows = Array.from($$("#modal .to-row")).map((row) => ({
+        text: (row.querySelector(".to-text")?.value || "").trim(),
+        x: (Number(row.querySelector(".to-x")?.value) || 0) / 100,
+        y: (Number(row.querySelector(".to-y")?.value) || 0) / 100,
+        size: Number(row.querySelector(".to-size")?.value) || 100,
+        color: row.querySelector(".to-color")?.value || "yellow",
+      })).filter((o) => o.text);
+      const bannerPath = ($("#modal #bannerPath")?.value || "").trim();
+      const bannerLoop = $("#modal #bannerLoop")?.checked === true;
+      const p = { ...payload };
+      if (rows.length) p.text_overlays = rows;
+      if (bannerPath) p.banner_overlay = bannerPath;
+      p.banner_loop = bannerLoop;
       if (isReview) {
         await api(`/api/projects/${project.id}/start`, {
           method: "POST",

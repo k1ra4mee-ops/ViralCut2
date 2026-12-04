@@ -26,6 +26,13 @@ SHARE_PREFIX = "KRLZ1:"
 SCHEMA_VERSION = "krlzcut-template/v1"
 CATEGORIES = ("Стримы", "Shorts", "Split-Screen", "Подкасты", "YouTube", "Соцсети", "Свои")
 
+_DEFAULT_BANNER_OPTS = {
+    "banner_start": 4.0,
+    "banner_hold": 3.0,
+    "banner_fade": 0.4,
+    "banner_bottom": 150,
+}
+
 _LOCK = threading.Lock()
 
 BUILTIN_TEMPLATES: List[Dict[str, Any]] = [
@@ -368,9 +375,68 @@ def _clean_tags(raw: Any) -> List[str]:
     return out
 
 
+def _clamp_float(value: Any, lo: float, hi: float, default: float) -> float:
+    try:
+        return round(max(lo, min(hi, float(value))), 4)
+    except (TypeError, ValueError):
+        return default
+
+
+def _clamp_int(value: Any, lo: int, hi: int, default: int) -> int:
+    try:
+        return max(lo, min(hi, int(value)))
+    except (TypeError, ValueError):
+        return default
+
+
+def _normalize_text_overlays(raw: Any) -> List[Dict[str, Any]]:
+    """Приводит text_overlays к строгой схеме; пропускает невалидные записи."""
+    out: List[Dict[str, Any]] = []
+    if isinstance(raw, (list, tuple)):
+        for ov in raw:
+            if not isinstance(ov, dict):
+                continue
+            try:
+                x = float(ov.get("x", 0.05))
+            except (TypeError, ValueError):
+                x = 0.05
+            try:
+                y = float(ov.get("y", 0.85))
+            except (TypeError, ValueError):
+                y = 0.85
+            try:
+                size = int(ov.get("size", 48))
+            except (TypeError, ValueError):
+                size = 48
+            out.append({
+                "text": str(ov.get("text") or "")[:200],
+                "x": round(max(0.0, min(1.0, x)), 4),
+                "y": round(max(0.0, min(1.0, y)), 4),
+                "size": max(10, min(200, size)),
+                "color": str(ov.get("color") or "#FFFFFF")[:32],
+                "font": str(ov.get("font") or "montserrat")[:48],
+                "align": str(ov.get("align") or "left")[:16],
+                "shadow": bool(ov.get("shadow", True)),
+                "animated": bool(ov.get("animated", False)),
+                "loop": bool(ov.get("loop", False)),
+            })
+    return out
+
+
 def _sanitize_portable_config(raw: Any) -> Dict[str, Any]:
     """Нормализует конфиг шаблона и очищает локальные machine-specific ID файлов."""
     cfg = profiles.normalize_profile_config(raw if isinstance(raw, dict) else {})
+    # text_overlays/banner opts всегда существуют после нормализации (даже если вход их не содержал)
+    cfg["text_overlays"] = _normalize_text_overlays(cfg.get("text_overlays"))
+    cfg["banner_overlay"] = str(cfg.get("banner_overlay") or "").strip()
+    for bkey in ("banner_start", "banner_hold", "banner_fade", "banner_bottom"):
+        try:
+            if bkey == "banner_bottom":
+                cfg[bkey] = max(0, int(float(cfg.get(bkey, _DEFAULT_BANNER_OPTS.get(bkey, 150)))))
+            else:
+                cfg[bkey] = round(max(0.0, float(cfg.get(bkey, _DEFAULT_BANNER_OPTS.get(bkey, 0.0)))), 3)
+        except (TypeError, ValueError):
+            cfg[bkey] = _DEFAULT_BANNER_OPTS.get(bkey, 0.0 if bkey != "banner_bottom" else 150)
     # При обмене между машинами локальные ID логотипов/интро/пользовательского BGM не перенесутся
     cfg["watermark"] = None
     cfg["intro_asset_id"] = ""
@@ -409,6 +475,7 @@ def _save_user_templates(items: List[Dict[str, Any]]) -> None:
 
 
 def _format_item(item: Dict[str, Any], *, builtin: bool = False) -> Dict[str, Any]:
+    cfg = _sanitize_portable_config(item.get("config") or {})
     return {
         "id": str(item["id"]),
         "name": str(item.get("name") or "Шаблон")[:80],
@@ -418,10 +485,8 @@ def _format_item(item: Dict[str, Any], *, builtin: bool = False) -> Dict[str, An
         "tags": _clean_tags(item.get("tags")),
         "builtin": builtin,
         "created_at": float(item.get("created_at") or 0),
-        "config": profiles.normalize_profile_config(item.get("config") or {}),
+        "config": cfg,
     }
-
-
 def list_templates(category: Optional[str] = None, query: Optional[str] = None) -> List[Dict[str, Any]]:
     """Возвращает все шаблоны: пользовательские + встроенные, с фильтрацией по категории/поиску."""
     with _LOCK:
@@ -481,7 +546,7 @@ def create_template(
         "author": " ".join(str(author or "Пользователь").split())[:48] or "Пользователь",
         "tags": _clean_tags(tags),
         "created_at": round(time.time(), 2),
-        "config": profiles.normalize_profile_config(config or {}),
+        "config": _sanitize_portable_config(dict(config or {})),
     }
     with _LOCK:
         items = _load_user_templates()
@@ -576,7 +641,8 @@ def import_template(raw: Union[str, Dict[str, Any]]) -> Dict[str, Any]:
     )
 
 
-def apply_to_project(template_id: str, project_id: str, *, rerender: bool = False) -> Dict[str, Any]:
+def apply_to_project(template_id: str, project_id: str, *, rerender: bool = False,
+                   extra_opts: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Применяет шаблон к опциям проекта (и при `rerender=True` пересобирает его клипы)."""
     from . import pipeline
 
@@ -586,7 +652,14 @@ def apply_to_project(template_id: str, project_id: str, *, rerender: bool = Fals
     project = db.get_project(project_id)
     if not project:
         raise KeyError("Проект не найден")
-    merged = pipeline.normalize_options({**(project.get("options") or {}), **tpl["config"]})
+    merged = dict(project.get("options") or {})
+    merged.update(tpl["config"])
+    # text_overlays/banner opts из CLI (extra_opts) имеют приоритет над шаблоном
+    if extra_opts:
+        for k, v in extra_opts.items():
+            if v is not None:
+                merged[k] = v
+    merged = pipeline.normalize_options(merged)
     db.update_project(project_id, options=merged)
     queued = 0
     if rerender:

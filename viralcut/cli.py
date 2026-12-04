@@ -196,6 +196,36 @@ def _options_from_cut_args(args: argparse.Namespace) -> Dict[str, Any]:
     if getattr(args, "banner_overlay", None):
         opts["banner_overlay"] = str(args.banner_overlay).strip()
 
+    # text_overlays: минимальный CLI — повторяемый --text-overlay "text;x;y;size;color;font;align;shadow;animated;loop"
+    raw_overlays = getattr(args, "text_overlay", None) or []
+    if isinstance(raw_overlays, str):
+        raw_overlays = [raw_overlays]
+    parsed_overlays: List[Dict[str, Any]] = []
+    for entry in raw_overlays:
+        if not isinstance(entry, str) or not entry.strip():
+            continue
+        parts = [p.strip() for p in entry.split(";")]
+        if len(parts) < 2:
+            continue
+        try:
+            ov: Dict[str, Any] = {
+                "text": parts[0],
+                "x": float(parts[1]) if len(parts) > 1 else 0.05,
+                "y": float(parts[2]) if len(parts) > 2 else 0.85,
+                "size": int(parts[3]) if len(parts) > 3 else 48,
+                "color": parts[4] if len(parts) > 4 else "#FFFFFF",
+                "font": parts[5] if len(parts) > 5 else "montserrat",
+                "align": parts[6] if len(parts) > 6 else "left",
+                "shadow": parts[7].lower() in ("1", "true", "yes") if len(parts) > 7 else True,
+                "animated": parts[8].lower() in ("1", "true", "yes") if len(parts) > 8 else False,
+                "loop": parts[9].lower() in ("1", "true", "yes") if len(parts) > 9 else False,
+            }
+        except (TypeError, ValueError):
+            continue
+        parsed_overlays.append(ov)
+    if parsed_overlays:
+        opts["text_overlays"] = parsed_overlays
+
     return pipeline.normalize_options(opts)
 
 
@@ -450,6 +480,48 @@ def _cmd_templates(args: argparse.Namespace) -> int:
         if args.stream_split:
             cfg["auto_stream_split"] = True
             cfg["pip"] = {"enabled": True, "layout": "split_top", "split_ratio": 0.38, "content_fit": "cover"}
+        # text_overlays: переносим из CLI в config шаблона
+        raw_overlays = getattr(args, "text_overlay", None) or []
+        if isinstance(raw_overlays, str):
+            raw_overlays = [raw_overlays]
+        parsed_overlays: List[Dict[str, Any]] = []
+        for entry in raw_overlays:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            parts = [p.strip() for p in entry.split(";")]
+            if len(parts) < 2:
+                continue
+            try:
+                ov: Dict[str, Any] = {
+                    "text": parts[0],
+                    "x": float(parts[1]) if len(parts) > 1 else 0.05,
+                    "y": float(parts[2]) if len(parts) > 2 else 0.85,
+                    "size": int(parts[3]) if len(parts) > 3 else 48,
+                    "color": parts[4] if len(parts) > 4 else "#FFFFFF",
+                    "font": parts[5] if len(parts) > 5 else "montserrat",
+                    "align": parts[6] if len(parts) > 6 else "left",
+                    "shadow": parts[7].lower() in ("1", "true", "yes") if len(parts) > 7 else True,
+                    "animated": parts[8].lower() in ("1", "true", "yes") if len(parts) > 8 else False,
+                    "loop": parts[9].lower() in ("1", "true", "yes") if len(parts) > 9 else False,
+                }
+            except (TypeError, ValueError):
+                continue
+            parsed_overlays.append(ov)
+        if parsed_overlays:
+            cfg["text_overlays"] = parsed_overlays
+        # banner opts: переносим из CLI в config шаблона
+        if getattr(args, "banner_overlay", None):
+            cfg["banner_overlay"] = str(args.banner_overlay).strip()
+        for bkey in ("banner_start", "banner_hold", "banner_fade", "banner_bottom"):
+            val = getattr(args, bkey, None)
+            if val is not None:
+                try:
+                    if bkey == "banner_bottom":
+                        cfg[bkey] = max(0, int(float(val)))
+                    else:
+                        cfg[bkey] = round(max(0.0, float(val)), 3)
+                except (TypeError, ValueError):
+                    pass
         created = templates.create_template(
             args.name,
             cfg,
@@ -477,7 +549,49 @@ def _cmd_templates(args: argparse.Namespace) -> int:
         imported = templates.import_template(raw_src)
         return _emit(imported, args.json, f"Импортирован шаблон {imported['id']} — {imported['name']}")
     if act == "apply":
-        res = templates.apply_to_project(args.template_id, args.project, rerender=bool(args.rerender))
+        # Собираем text_overlays/banner opts из CLI и прокидываем в clip opts через apply_to_project
+        extra_apply: Dict[str, Any] = {}
+        raw_overlays = getattr(args, "text_overlay", None) or []
+        if isinstance(raw_overlays, str):
+            raw_overlays = [raw_overlays]
+        parsed_overlays: List[Dict[str, Any]] = []
+        for entry in raw_overlays:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            parts = [p.strip() for p in entry.split(";")]
+            if len(parts) < 2:
+                continue
+            try:
+                ov: Dict[str, Any] = {
+                    "text": parts[0],
+                    "x": float(parts[1]) if len(parts) > 1 else 0.05,
+                    "y": float(parts[2]) if len(parts) > 2 else 0.85,
+                    "size": int(parts[3]) if len(parts) > 3 else 48,
+                    "color": parts[4] if len(parts) > 4 else "#FFFFFF",
+                    "font": parts[5] if len(parts) > 5 else "montserrat",
+                    "align": parts[6] if len(parts) > 6 else "left",
+                    "shadow": parts[7].lower() in ("1", "true", "yes") if len(parts) > 7 else True,
+                    "animated": parts[8].lower() in ("1", "true", "yes") if len(parts) > 8 else False,
+                    "loop": parts[9].lower() in ("1", "true", "yes") if len(parts) > 9 else False,
+                }
+            except (TypeError, ValueError):
+                continue
+            parsed_overlays.append(ov)
+        if parsed_overlays:
+            extra_apply["text_overlays"] = parsed_overlays
+        if getattr(args, "banner_overlay", None):
+            extra_apply["banner_overlay"] = str(args.banner_overlay).strip()
+        for bkey in ("banner_start", "banner_hold", "banner_fade", "banner_bottom"):
+            val = getattr(args, bkey, None)
+            if val is not None:
+                try:
+                    if bkey == "banner_bottom":
+                        extra_apply[bkey] = max(0, int(float(val)))
+                    else:
+                        extra_apply[bkey] = round(max(0.0, float(val)), 3)
+                except (TypeError, ValueError):
+                    pass
+        res = templates.apply_to_project(args.template_id, args.project, rerender=bool(args.rerender), extra_opts=extra_apply)
         return _emit(res, args.json, f"Шаблон «{res['template']['name']}» применён к проекту {args.project} (в очереди рендера: {res['queued']})")
     if act == "delete":
         ok = templates.delete_template(args.template_id)
@@ -617,6 +731,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cut.add_argument("--ai-prompt", default=None)
     p_cut.add_argument("--out-dir", default=None, help="Папка для копирования готовых MP4")
     p_cut.add_argument("--banner-overlay", default=None, help="Путь к RGBA PNG баннера (спонсор/реклама) в нижней безопасной зоне")
+    p_cut.add_argument("--text-overlay", action="append", default=None, help="Текст-оверлей: 'текст;x;y;size;color;font;align;shadow;animated;loop' (повторяемый)")
     p_cut.set_defaults(func=_cmd_cut)
 
     # projects
@@ -712,6 +827,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tc.add_argument("--config-json", default=None)
     p_tc.add_argument("--aspect", choices=tuple(render.ASPECTS.keys()), default=None)
     p_tc.add_argument("--stream-split", action="store_true")
+    p_tc.add_argument("--text-overlay", action="append", default=None, help="Текст-оверлей: 'текст;x;y;size;color;font;align;shadow;animated;loop' (повторяемый)")
     p_tsh = sp_t.add_parser("share")
     p_tsh.add_argument("template_id")
     p_te = sp_t.add_parser("export")
@@ -723,6 +839,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ta.add_argument("template_id")
     p_ta.add_argument("--project", required=True)
     p_ta.add_argument("--rerender", action="store_true")
+    p_ta.add_argument("--text-overlay", action="append", default=None, help="Текст-оверлей: 'текст;x;y;size;color;font;align;shadow;animated;loop' (повторяемый)")
+    p_ta.add_argument("--banner-overlay", default=None, help="Путь к RGBA PNG баннера (спонсор/реклама) в нижней безопасной зоне")
     p_td = sp_t.add_parser("delete")
     p_td.add_argument("template_id")
     p_t.set_defaults(func=_cmd_templates)

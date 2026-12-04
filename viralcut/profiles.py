@@ -216,6 +216,53 @@ def normalize_watermark(raw: Any) -> Optional[Dict[str, Any]]:
     }
 
 
+def _clamp_banner_float(value: Any, default: float) -> float:
+    try:
+        return round(max(0.0, min(60.0, float(value))), 3)
+    except (TypeError, ValueError):
+        return default
+
+
+def _clamp_banner_int(value: Any, default: int) -> int:
+    try:
+        return max(0, min(4096, int(value)))
+    except (TypeError, ValueError):
+        return default
+
+
+def _normalize_text_overlays(raw: Any) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    if isinstance(raw, (list, tuple)):
+        for ov in raw:
+            if not isinstance(ov, dict):
+                continue
+            try:
+                x = float(ov.get("x", 0.05))
+            except (TypeError, ValueError):
+                x = 0.05
+            try:
+                y = float(ov.get("y", 0.85))
+            except (TypeError, ValueError):
+                y = 0.85
+            try:
+                size = int(ov.get("size", 48))
+            except (TypeError, ValueError):
+                size = 48
+            out.append({
+                "text": str(ov.get("text") or "")[:200],
+                "x": round(max(0.0, min(1.0, x)), 4),
+                "y": round(max(0.0, min(1.0, y)), 4),
+                "size": max(10, min(200, size)),
+                "color": str(ov.get("color") or "#FFFFFF")[:32],
+                "font": str(ov.get("font") or "montserrat")[:48],
+                "align": str(ov.get("align") or "left")[:16],
+                "shadow": bool(ov.get("shadow", True)),
+                "animated": bool(ov.get("animated", False)),
+                "loop": bool(ov.get("loop", False)),
+            })
+    return out
+
+
 def normalize_profile_config(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """Приводит конфиг Brand Kit к валидному словарю настроек проекта/клипа."""
     from . import game_layer as _gl, pip as _pip, render as _render
@@ -330,6 +377,12 @@ def normalize_profile_config(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         "bot_deliver": bool(src.get("bot_deliver", False)),
         "speed": round(max(0.8, min(1.5, float(src.get("speed", 1.0) or 1.0))), 2),
         "loudnorm": bool(src.get("loudnorm", True)),
+        "text_overlays": _normalize_text_overlays(src.get("text_overlays")),
+        "banner_overlay": str(src.get("banner_overlay") or "").strip(),
+        "banner_start": _clamp_banner_float(src.get("banner_start"), 4.0),
+        "banner_hold": _clamp_banner_float(src.get("banner_hold"), 3.0),
+        "banner_fade": _clamp_banner_float(src.get("banner_fade"), 0.4),
+        "banner_bottom": _clamp_banner_int(src.get("banner_bottom"), 150),
     }
 
 

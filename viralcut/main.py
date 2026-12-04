@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from . import (agent, ai, assistant, balls_gen, bgm, bot_notify, cpu_limit, custom_fonts, db,
                game_layer, gpu_pref, jobs, pipeline, profiles, render, resources,
-               settings as app_settings, system_stats, templates, transcribe, utils)
+               settings as app_settings, system_stats, streamer, templates, transcribe, utils)
 from ._version import __version__
 from .config import ASSETS_DIR, DATA_DIR, PROJECTS_DIR, WEB_DIR, ffmpeg
 
@@ -103,6 +103,7 @@ class SettingsIn(BaseModel):
     tt_client_key: Optional[str] = None
     tt_client_secret: Optional[str] = None
     tt_access_token: Optional[str] = None
+    streamers: Optional[str] = None
 
 
 class ProfileIn(BaseModel):
@@ -1229,6 +1230,18 @@ def bgm_delete(bid: str) -> Dict[str, Any]:
 @app.get("/api/bots/status")
 def bots_status() -> Dict[str, Any]:
     return bot_notify.status()
+
+
+@app.get("/api/streamer/status")
+def streamer_status() -> Dict[str, Any]:
+    """Статус стримеров из настроек (streamers): онлайн/офлайн, платформа, заголовок."""
+    from . import streamer as streamer_mod
+
+    settings_data = app_settings.get()
+    if settings_data.get("perf_mode") or not str(settings_data.get("streamers") or "").strip():
+        return {"ok": True, "items": []}
+    items = streamer_mod.poll_streamers(str(settings_data.get("streamers") or ""))
+    return {"ok": True, "items": items}
 
 
 @app.post("/api/bots/test")
