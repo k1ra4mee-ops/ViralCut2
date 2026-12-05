@@ -707,7 +707,12 @@ def render_clip(source: Path, clip_start: float, clip_end: float, out_path: Path
                 px = int(round(min(1.0, max(0.0, float(pos[0]))) * (w - pip_size)))
                 py = int(round(min(1.0, max(0.0, float(pos[1]))) * (h - pip_size)))
                 main_step = parts[0].rstrip()[:-len("[base]")] + "[_basem]"
-                parts = [_pip.build_filters(pip_cam, pip_size, px, py, pip_mask, main_step, src)]
+                moments = (pip_cam or {}).get("moments") or []
+                if len(moments) > 1 and out_duration and out_duration > 0:
+                    from . import pip as _pip2
+                    parts = [_pip2.moments_overlay_chain(pip_cam, pip_size, px, py, pip_mask, main_step, out_duration, src)]
+                else:
+                    parts = [_pip.build_filters(pip_cam, pip_size, px, py, pip_mask, main_step, src)]
 
         if game_cfg and game_path is not None and game_idx >= 0:
             parts[0] = parts[0].rstrip()[:-len("[base]")] + "[_topv]"

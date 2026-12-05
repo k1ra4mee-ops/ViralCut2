@@ -405,4 +405,46 @@ def build_filters(cam: Dict[str, Any], size: int, x: int, y: int, mask: Path,
         f"[_basem][_pip]overlay={x}:{y}:format=auto:shortest=1[base]"
     )
 
+def moments_overlay_chain(cam: Dict[str, Any], size: int, x: int, y: int, mask: Path,
+                          main_step: str, out_duration: float, src: str = "[0:v]") -> str:
+    """Вебка СЛЕДУЕТ за лицом по времени: по одному overlay на каждый момент
+    (rect из detect_facecam["moments"]), каждый включён только в своём отрезке
+    (enable='between(t,...)'). При <2 моментов/ошибке — один статичный оверлей
+    (прежний путь)."""
+    ms = cam.get("moments") or []
+    try:
+        if len(ms) < 2 or out_duration <= 0:
+            return build_filters(cam, size, x, y, mask, main_step, src)
+        ms = list(ms)[:16]
+        n = len(ms)
+        seg = out_duration / n
+        cw, ch = int(cam["w"]), int(cam["h"])
+        cx, cy = int(cam["x"]), int(cam["y"])
+        webcam_prep = (
+            f"{src}split=2[_mx][_wcm];"
+            f"[_wcm]crop={cw}:{ch}:{cx}:{cy},setsar=1[_wcmc];"
+        )
+        out: List[str] = [main_step.rstrip(";"), webcam_prep]
+        prev = "[_basem]"
+        for i, m in enumerate(ms):
+            mx = int(m.get("x") or x or 0)
+            my = int(m.get("y") or y or 0)
+            s = max(110, min(440, int((m.get("w") or 192))))
+            px = int(m.get("w") or 192)
+            s = max(110, min(440, px))
+            a = round(i * seg, 3)
+            b = round(min((i + 1) * seg, out_duration), 3)
+            if b <= a + 0.02:
+                b = round(min(a + 0.05, out_duration), 3)
+            lbl_prev = prev if i > 0 else "[_basem]"
+            lbl_out = f"[_w{i}]"
+            out.append(f"[_wcmc]scale={s}:{s}:flags=lanczos,setsar=1[_sm{i}];")
+            out.append(f"{lbl_prev}[_sm{i}]overlay={mx}:{my}:format=auto:shortest=1:enable='between(t,{a},{b})'{lbl_out};")
+            prev = lbl_out
+        out.append(f"{prev}copy=1[base]")
+        return ";".join(out)
+    except Exception:
+        return build_filters(cam, size, x, y, mask, main_step, src)
+
+
 import random
