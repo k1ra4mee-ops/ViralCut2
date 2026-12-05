@@ -1,17 +1,17 @@
-"""Процедурный генератор satisfying-видео «Шарики» для Слоя игры (Split-Screen).
+﻿"""РџСЂРѕС†РµРґСѓСЂРЅС‹Р№ РіРµРЅРµСЂР°С‚РѕСЂ satisfying-РІРёРґРµРѕ В«РЁР°СЂРёРєРёВ» РґР»СЏ РЎР»РѕСЏ РёРіСЂС‹ (Split-Screen).
 
-Генерирует HD-ролики MP4 (720×540, 30 fps, H.264 + AAC) с физикой отскоков,
-неоновым свечением (bloom) и синтезированным музыкальным звуком (пентатоника):
-  1. `rings`    — концентрические вращающиеся кольца с проёмом, побег шарика и разрушение колец.
-  2. `spiral`   — неоновая спираль с разрушаемыми шестиугольными сотами и ядром в центре.
-  3. `grow`     — неоновая арена, где шарики растут при каждом отскоке с нарастающей мелодией.
-  4. `honeycomb`— мёдовые соты, которые лопаются при касании шарика со вспышками и частицами.
-  5. `bubbles`  — пузыри, всплывающие кверху, отскакивающие со стенок и лопающиеся под музыку.
+Р“РµРЅРµСЂРёСЂСѓРµС‚ HD-СЂРѕР»РёРєРё MP4 (720Г—540, 30 fps, H.264 + AAC) СЃ С„РёР·РёРєРѕР№ РѕС‚СЃРєРѕРєРѕРІ,
+РЅРµРѕРЅРѕРІС‹Рј СЃРІРµС‡РµРЅРёРµРј (bloom) Рё СЃРёРЅС‚РµР·РёСЂРѕРІР°РЅРЅС‹Рј РјСѓР·С‹РєР°Р»СЊРЅС‹Рј Р·РІСѓРєРѕРј (РїРµРЅС‚Р°С‚РѕРЅРёРєР°):
+  1. `rings`    вЂ” РєРѕРЅС†РµРЅС‚СЂРёС‡РµСЃРєРёРµ РІСЂР°С‰Р°СЋС‰РёРµСЃСЏ РєРѕР»СЊС†Р° СЃ РїСЂРѕС‘РјРѕРј, РїРѕР±РµРі С€Р°СЂРёРєР° Рё СЂР°Р·СЂСѓС€РµРЅРёРµ РєРѕР»РµС†.
+  2. `spiral`   вЂ” РЅРµРѕРЅРѕРІР°СЏ СЃРїРёСЂР°Р»СЊ СЃ СЂР°Р·СЂСѓС€Р°РµРјС‹РјРё С€РµСЃС‚РёСѓРіРѕР»СЊРЅС‹РјРё СЃРѕС‚Р°РјРё Рё СЏРґСЂРѕРј РІ С†РµРЅС‚СЂРµ.
+  3. `grow`     вЂ” РЅРµРѕРЅРѕРІР°СЏ Р°СЂРµРЅР°, РіРґРµ С€Р°СЂРёРєРё СЂР°СЃС‚СѓС‚ РїСЂРё РєР°Р¶РґРѕРј РѕС‚СЃРєРѕРєРµ СЃ РЅР°СЂР°СЃС‚Р°СЋС‰РµР№ РјРµР»РѕРґРёРµР№.
+  4. `honeycomb`вЂ” РјС‘РґРѕРІС‹Рµ СЃРѕС‚С‹, РєРѕС‚РѕСЂС‹Рµ Р»РѕРїР°СЋС‚СЃСЏ РїСЂРё РєР°СЃР°РЅРёРё С€Р°СЂРёРєР° СЃРѕ РІСЃРїС‹С€РєР°РјРё Рё С‡Р°СЃС‚РёС†Р°РјРё.
+  5. `bubbles`  вЂ” РїСѓР·С‹СЂРё, РІСЃРїР»С‹РІР°СЋС‰РёРµ РєРІРµСЂС…Сѓ, РѕС‚СЃРєР°РєРёРІР°СЋС‰РёРµ СЃРѕ СЃС‚РµРЅРѕРє Рё Р»РѕРїР°СЋС‰РёРµСЃСЏ РїРѕРґ РјСѓР·С‹РєСѓ.
 
-Опция `sound_reactive` заставляет элементы вспыхивать и пульсировать в такт
-синтезированным звуковым событиям (отскоки, лопание, взрывы).
+РћРїС†РёСЏ `sound_reactive` Р·Р°СЃС‚Р°РІР»СЏРµС‚ СЌР»РµРјРµРЅС‚С‹ РІСЃРїС‹С…РёРІР°С‚СЊ Рё РїСѓР»СЊСЃРёСЂРѕРІР°С‚СЊ РІ С‚Р°РєС‚
+СЃРёРЅС‚РµР·РёСЂРѕРІР°РЅРЅС‹Рј Р·РІСѓРєРѕРІС‹Рј СЃРѕР±С‹С‚РёСЏРј (РѕС‚СЃРєРѕРєРё, Р»РѕРїР°РЅРёРµ, РІР·СЂС‹РІС‹).
 
-Работает полностью локально на NumPy + OpenCV + FFmpeg без внешних зависимостей.
+Р Р°Р±РѕС‚Р°РµС‚ РїРѕР»РЅРѕСЃС‚СЊСЋ Р»РѕРєР°Р»СЊРЅРѕ РЅР° NumPy + OpenCV + FFmpeg Р±РµР· РІРЅРµС€РЅРёС… Р·Р°РІРёСЃРёРјРѕСЃС‚РµР№.
 """
 from __future__ import annotations
 
@@ -35,109 +35,109 @@ SAMPLE_RATE = 48000
 
 MODES: Tuple[str, ...] = ("rings", "spiral", "grow", "honeycomb", "bubbles", "runner", "sand", "swarm", "circuit", "boids", "ripple", "firefly")
 MODE_LABELS: Dict[str, str] = {
-    "rings": "Кольца",
-    "spiral": "Спираль",
-    "grow": "Растущий",
-    "honeycomb": "Соты",
-    "bubbles": "Пузыри",
-    "runner": "Раннер (дорожки)",
-    "sand": "Песок",
-    "swarm": "Рой",
-    "circuit": "Неоновая схема",
-    "boids": "Стая",
-    "ripple": "Круги на воде",
-    "firefly": "Светлячки",
+    "rings": "РљРѕР»СЊС†Р°",
+    "spiral": "РЎРїРёСЂР°Р»СЊ",
+    "grow": "Р Р°СЃС‚СѓС‰РёР№",
+    "honeycomb": "РЎРѕС‚С‹",
+    "bubbles": "РџСѓР·С‹СЂРё",
+    "runner": "Р Р°РЅРЅРµСЂ (РґРѕСЂРѕР¶РєРё)",
+    "sand": "РџРµСЃРѕРє",
+    "swarm": "Р РѕР№",
+    "circuit": "РќРµРѕРЅРѕРІР°СЏ СЃС…РµРјР°",
+    "boids": "РЎС‚Р°СЏ",
+    "ripple": "РљСЂСѓРіРё РЅР° РІРѕРґРµ",
+    "firefly": "РЎРІРµС‚Р»СЏС‡РєРё",
 }
 
-# Палитры в формате BGR (для OpenCV), от внутреннего/начального цвета к внешнему
+# РџР°Р»РёС‚СЂС‹ РІ С„РѕСЂРјР°С‚Рµ BGR (РґР»СЏ OpenCV), РѕС‚ РІРЅСѓС‚СЂРµРЅРЅРµРіРѕ/РЅР°С‡Р°Р»СЊРЅРѕРіРѕ С†РІРµС‚Р° Рє РІРЅРµС€РЅРµРјСѓ
 PALETTES: Dict[str, List[Tuple[int, int, int]]] = {
     "neon_cyber": [
-        (255, 228, 45),   # циан
-        (255, 160, 40),   # электрик синий
-        (240, 92, 165),   # неоновый фиолет
-        (205, 65, 255),   # маджента
+        (255, 228, 45),   # С†РёР°РЅ
+        (255, 160, 40),   # СЌР»РµРєС‚СЂРёРє СЃРёРЅРёР№
+        (240, 92, 165),   # РЅРµРѕРЅРѕРІС‹Р№ С„РёРѕР»РµС‚
+        (205, 65, 255),   # РјР°РґР¶РµРЅС‚Р°
     ],
     "emerald_ice": [
-        (255, 245, 130),  # ледяной циан
-        (225, 255, 85),   # мята
-        (140, 245, 70),   # изумруд
-        (255, 200, 60),   # бирюза
+        (255, 245, 130),  # Р»РµРґСЏРЅРѕР№ С†РёР°РЅ
+        (225, 255, 85),   # РјСЏС‚Р°
+        (140, 245, 70),   # РёР·СѓРјСЂСѓРґ
+        (255, 200, 60),   # Р±РёСЂСЋР·Р°
     ],
     "solar_gold": [
-        (70, 235, 255),   # золото
-        (45, 170, 255),   # янтарь
-        (65, 105, 255),   # оранж-коралл
-        (135, 75, 255),   # закатный розовый
+        (70, 235, 255),   # Р·РѕР»РѕС‚Рѕ
+        (45, 170, 255),   # СЏРЅС‚Р°СЂСЊ
+        (65, 105, 255),   # РѕСЂР°РЅР¶-РєРѕСЂР°Р»Р»
+        (135, 75, 255),   # Р·Р°РєР°С‚РЅС‹Р№ СЂРѕР·РѕРІС‹Р№
     ],
     "mono_white": [
-        (255, 252, 248),  # тёплый белый
-        (245, 235, 215),  # серебро
-        (230, 210, 185),  # холодная сталь
-        (255, 245, 230),  # ледяной белый
+        (255, 252, 248),  # С‚С‘РїР»С‹Р№ Р±РµР»С‹Р№
+        (245, 235, 215),  # СЃРµСЂРµР±СЂРѕ
+        (230, 210, 185),  # С…РѕР»РѕРґРЅР°СЏ СЃС‚Р°Р»СЊ
+        (255, 245, 230),  # Р»РµРґСЏРЅРѕР№ Р±РµР»С‹Р№
     ],
     "rainbow": [
-        (255, 225, 45),   # циан
-        (120, 245, 80),   # лайм
-        (55, 215, 255),   # жёлтый
-        (80, 95, 255),    # коралл
-        (225, 70, 255),   # маджента
+        (255, 225, 45),   # С†РёР°РЅ
+        (120, 245, 80),   # Р»Р°Р№Рј
+        (55, 215, 255),   # Р¶С‘Р»С‚С‹Р№
+        (80, 95, 255),    # РєРѕСЂР°Р»Р»
+        (225, 70, 255),   # РјР°РґР¶РµРЅС‚Р°
     ],
     "honey_amber": [
-        (35, 165, 250),   # янтарный мёд
-        (25, 130, 240),   # тёплый янтарь
-        (55, 205, 255),   # светлый мёд
-        (15, 95, 220),    # тёмное золото
+        (35, 165, 250),   # СЏРЅС‚Р°СЂРЅС‹Р№ РјС‘Рґ
+        (25, 130, 240),   # С‚С‘РїР»С‹Р№ СЏРЅС‚Р°СЂСЊ
+        (55, 205, 255),   # СЃРІРµС‚Р»С‹Р№ РјС‘Рґ
+        (15, 95, 220),    # С‚С‘РјРЅРѕРµ Р·РѕР»РѕС‚Рѕ
     ],
     "bubble_gum": [
-        (235, 135, 255),  # жвачный розовый
-        (225, 110, 245),  # горячий розовый
-        (245, 175, 255),  # светлая жвачка
-        (210, 85, 225),   # глубокий фуксия
+        (235, 135, 255),  # Р¶РІР°С‡РЅС‹Р№ СЂРѕР·РѕРІС‹Р№
+        (225, 110, 245),  # РіРѕСЂСЏС‡РёР№ СЂРѕР·РѕРІС‹Р№
+        (245, 175, 255),  # СЃРІРµС‚Р»Р°СЏ Р¶РІР°С‡РєР°
+        (210, 85, 225),   # РіР»СѓР±РѕРєРёР№ С„СѓРєСЃРёСЏ
     ],
     "aqua_mint": [
-        (235, 225, 140),  # светлая аква
-        (195, 235, 115),  # мятный аква
-        (155, 215, 90),   # аква-зелёный
-        (130, 190, 100),  # морская волна
+        (235, 225, 140),  # СЃРІРµС‚Р»Р°СЏ Р°РєРІР°
+        (195, 235, 115),  # РјСЏС‚РЅС‹Р№ Р°РєРІР°
+        (155, 215, 90),   # Р°РєРІР°-Р·РµР»С‘РЅС‹Р№
+        (130, 190, 100),  # РјРѕСЂСЃРєР°СЏ РІРѕР»РЅР°
     ],
     "sunset_glow": [
-        (255, 185, 130),  # персик
-        (255, 120, 150),  # розовый закат
-        (225, 90, 165),   # фуксия
-        (120, 95, 210),   # вечерний синий
+        (255, 185, 130),  # РїРµСЂСЃРёРє
+        (255, 120, 150),  # СЂРѕР·РѕРІС‹Р№ Р·Р°РєР°С‚
+        (225, 90, 165),   # С„СѓРєСЃРёСЏ
+        (120, 95, 210),   # РІРµС‡РµСЂРЅРёР№ СЃРёРЅРёР№
     ],
     "ghost_blue": [
-        (150, 215, 255),  # бледно-голубой
-        (95, 175, 245),   # синий призрак
-        (60, 120, 235),   # тёмный синий
-        (180, 235, 255),  # светлый блик
+        (150, 215, 255),  # Р±Р»РµРґРЅРѕ-РіРѕР»СѓР±РѕР№
+        (95, 175, 245),   # СЃРёРЅРёР№ РїСЂРёР·СЂР°Рє
+        (60, 120, 235),   # С‚С‘РјРЅС‹Р№ СЃРёРЅРёР№
+        (180, 235, 255),  # СЃРІРµС‚Р»С‹Р№ Р±Р»РёРє
     ],
     "candy_pop": [
-        (250, 180, 230),  # леденец роз
-        (165, 245, 205),  # мятный леденец
-        (245, 215, 150),  # карамель
-        (170, 210, 255),  # голубой леденец
+        (250, 180, 230),  # Р»РµРґРµРЅРµС† СЂРѕР·
+        (165, 245, 205),  # РјСЏС‚РЅС‹Р№ Р»РµРґРµРЅРµС†
+        (245, 215, 150),  # РєР°СЂР°РјРµР»СЊ
+        (170, 210, 255),  # РіРѕР»СѓР±РѕР№ Р»РµРґРµРЅРµС†
     ],
 }
 
 PALETTE_LABELS: Dict[str, str] = {
-    "neon_cyber": "Кибер",
-    "emerald_ice": "Изумруд",
-    "solar_gold": "Золото",
-    "mono_white": "Белый",
-    "rainbow": "Радуга",
-    "honey_amber": "Мёд",
-    "bubble_gum": "Жевачка",
-    "aqua_mint": "Аква",
-    "sunset_glow": "Закат",
-    "ghost_blue": "Призрачно-голубой",
-    "candy_pop": "Леденцы",
+    "neon_cyber": "РљРёР±РµСЂ",
+    "emerald_ice": "РР·СѓРјСЂСѓРґ",
+    "solar_gold": "Р—РѕР»РѕС‚Рѕ",
+    "mono_white": "Р‘РµР»С‹Р№",
+    "rainbow": "Р Р°РґСѓРіР°",
+    "honey_amber": "РњС‘Рґ",
+    "bubble_gum": "Р–РµРІР°С‡РєР°",
+    "aqua_mint": "РђРєРІР°",
+    "sunset_glow": "Р—Р°РєР°С‚",
+    "ghost_blue": "РџСЂРёР·СЂР°С‡РЅРѕ-РіРѕР»СѓР±РѕР№",
+    "candy_pop": "Р›РµРґРµРЅС†С‹",
 }
 
 PRESETS: List[Dict[str, Any]] = [
     {
         "id": "rings_cyber",
-        "name": "Кольца Неон",
+        "name": "РљРѕР»СЊС†Р° РќРµРѕРЅ",
         "mode": "rings",
         "palette": "neon_cyber",
         "duration": 30,
@@ -150,7 +150,7 @@ PRESETS: List[Dict[str, Any]] = [
     },
     {
         "id": "spiral_emerald",
-        "name": "Спираль Соты",
+        "name": "РЎРїРёСЂР°Р»СЊ РЎРѕС‚С‹",
         "mode": "spiral",
         "palette": "emerald_ice",
         "duration": 30,
@@ -163,7 +163,7 @@ PRESETS: List[Dict[str, Any]] = [
     },
     {
         "id": "grow_solar",
-        "name": "Растущий Шар",
+        "name": "Р Р°СЃС‚СѓС‰РёР№ РЁР°СЂ",
         "mode": "grow",
         "palette": "solar_gold",
         "duration": 30,
@@ -176,7 +176,7 @@ PRESETS: List[Dict[str, Any]] = [
     },
     {
         "id": "honeycomb_amber",
-        "name": "Соты Мёд",
+        "name": "РЎРѕС‚С‹ РњС‘Рґ",
         "mode": "honeycomb",
         "palette": "honey_amber",
         "duration": 30,
@@ -190,7 +190,7 @@ PRESETS: List[Dict[str, Any]] = [
     },
     {
         "id": "bubbles_gum",
-        "name": "Пузыри Жевачка",
+        "name": "РџСѓР·С‹СЂРё Р–РµРІР°С‡РєР°",
         "mode": "bubbles",
         "palette": "bubble_gum",
         "duration": 30,
@@ -204,7 +204,7 @@ PRESETS: List[Dict[str, Any]] = [
     },
 ]
 
-# Пентатоника (C4 .. E6) — всегда звучит приятно и музыкально при любых отскоках
+# РџРµРЅС‚Р°С‚РѕРЅРёРєР° (C4 .. E6) вЂ” РІСЃРµРіРґР° Р·РІСѓС‡РёС‚ РїСЂРёСЏС‚РЅРѕ Рё РјСѓР·С‹РєР°Р»СЊРЅРѕ РїСЂРё Р»СЋР±С‹С… РѕС‚СЃРєРѕРєР°С…
 _PENTATONIC_HZ: Tuple[float, ...] = (
     261.63, 293.66, 329.63, 392.00, 440.00,
     523.25, 587.33, 659.25, 783.99, 880.00,
@@ -213,7 +213,7 @@ _PENTATONIC_HZ: Tuple[float, ...] = (
 
 
 def normalize_config(raw: Any) -> Dict[str, Any]:
-    """Приводит параметры генератора «Шарики» к безопасным диапазонам."""
+    """РџСЂРёРІРѕРґРёС‚ РїР°СЂР°РјРµС‚СЂС‹ РіРµРЅРµСЂР°С‚РѕСЂР° В«РЁР°СЂРёРєРёВ» Рє Р±РµР·РѕРїР°СЃРЅС‹Рј РґРёР°РїР°Р·РѕРЅР°Рј."""
     src = raw if isinstance(raw, dict) else {}
     mode = str(src.get("mode") or "rings").strip().lower()
     if mode not in MODES:
@@ -246,7 +246,7 @@ def normalize_config(raw: Any) -> Dict[str, Any]:
     seed = _int("seed", 0, 0, 999999)
     raw_name = str(src.get("name") or "").strip()[:56]
     if not raw_name:
-        raw_name = f"{MODE_LABELS[mode]} · {PALETTE_LABELS[palette]}"
+        raw_name = MODE_LABELS.get(mode, mode)
 
     return {
         "name": raw_name,
@@ -330,12 +330,12 @@ def _apply_bloom(base: np.ndarray, glow: np.ndarray) -> np.ndarray:
 def _synthesize_wav(wav_path: Path, duration: float,
                     events: List[Tuple[float, str, int, float]],
                     sound_enabled: bool) -> None:
-    """Синтезирует стерео 48кГц WAV с мягкими калимба/маримба нотами и аккордами."""
+    """РЎРёРЅС‚РµР·РёСЂСѓРµС‚ СЃС‚РµСЂРµРѕ 48РєР“С† WAV СЃ РјСЏРіРєРёРјРё РєР°Р»РёРјР±Р°/РјР°СЂРёРјР±Р° РЅРѕС‚Р°РјРё Рё Р°РєРєРѕСЂРґР°РјРё."""
     n_samples = max(SAMPLE_RATE, int(round(duration * SAMPLE_RATE)))
     buf = np.zeros((n_samples, 2), dtype=np.float32)
 
     if sound_enabled and events:
-        # Ограничим плотность событий, чтобы не захлёбывалось при 5 шарах
+        # РћРіСЂР°РЅРёС‡РёРј РїР»РѕС‚РЅРѕСЃС‚СЊ СЃРѕР±С‹С‚РёР№, С‡С‚РѕР±С‹ РЅРµ Р·Р°С…Р»С‘Р±С‹РІР°Р»РѕСЃСЊ РїСЂРё 5 С€Р°СЂР°С…
         last_t = -1.0
         for ev_t, kind, note_idx, pan in events:
             if ev_t < 0.0 or ev_t >= duration:
@@ -375,7 +375,7 @@ def _synthesize_wav(wav_path: Path, duration: float,
             buf[start:start + length, 0] += sig * gain_l
             buf[start:start + length, 1] += sig * gain_r
 
-        # Мягкий лимитер tanh — чистый звук без клиппинга
+        # РњСЏРіРєРёР№ Р»РёРјРёС‚РµСЂ tanh вЂ” С‡РёСЃС‚С‹Р№ Р·РІСѓРє Р±РµР· РєР»РёРїРїРёРЅРіР°
         peak = float(np.max(np.abs(buf)))
         if peak > 0.01:
             buf = np.tanh(buf * 1.15) * 0.82
@@ -480,11 +480,11 @@ def _iter_rings_frames(cfg: Dict[str, Any], rng: random.Random,
         for i in range(ring_count):
             frac = i / float(max(1, ring_count - 1))
             rad = r_min + frac * (r_max - r_min)
-            # Небольшой сдвиг фазы палитры на каждой волне
+            # РќРµР±РѕР»СЊС€РѕР№ СЃРґРІРёРі С„Р°Р·С‹ РїР°Р»РёС‚СЂС‹ РЅР° РєР°Р¶РґРѕР№ РІРѕР»РЅРµ
             color = _sample_palette(palette, (frac + wave_idx * 0.23) % 1.0)
             direction = 1.0 if (i % 2 == 0) else -1.0
             omega = direction * (0.95 + 0.55 * (1.0 - frac) + rng.uniform(-0.15, 0.15)) * speed
-            # Внутренним кольцам даём чуть шире проём, чтобы темп побега был динамичным
+            # Р’РЅСѓС‚СЂРµРЅРЅРёРј РєРѕР»СЊС†Р°Рј РґР°С‘Рј С‡СѓС‚СЊ С€РёСЂРµ РїСЂРѕС‘Рј, С‡С‚РѕР±С‹ С‚РµРјРї РїРѕР±РµРіР° Р±С‹Р» РґРёРЅР°РјРёС‡РЅС‹Рј
             local_gap = gap_rad * (1.18 - 0.25 * frac)
             rings.append({
                 "r": rad,
@@ -553,19 +553,19 @@ def _iter_rings_frames(cfg: Dict[str, Any], rng: random.Random,
                 nx, ny = dx / dist, dy / dist
                 theta = math.atan2(dy, dx)
 
-                # Находим ближайшее внутреннее живое кольцо, удерживающее шарик
+                # РќР°С…РѕРґРёРј Р±Р»РёР¶Р°Р№С€РµРµ РІРЅСѓС‚СЂРµРЅРЅРµРµ Р¶РёРІРѕРµ РєРѕР»СЊС†Рѕ, СѓРґРµСЂР¶РёРІР°СЋС‰РµРµ С€Р°СЂРёРє
                 for rg in active_rings:
                     if not rg["alive"]:
                         continue
                     R = rg["r"]
                     if dist + ball_r >= R - 2.0 and dist - ball_r <= R + 6.0:
-                        # Шар подошёл к этому кольцу изнутри
+                        # РЁР°СЂ РїРѕРґРѕС€С‘Р» Рє СЌС‚РѕРјСѓ РєРѕР»СЊС†Сѓ РёР·РЅСѓС‚СЂРё
                         vr = bl["vx"] * nx + bl["vy"] * ny
                         if vr <= 0.0:
                             continue
                         diff = abs(_angle_diff(theta, rg["angle"]))
                         if diff <= rg["gap"] * 0.52:
-                            # ПОБЕГ! Кольцо взрывается на светящиеся частицы
+                            # РџРћР‘Р•Р“! РљРѕР»СЊС†Рѕ РІР·СЂС‹РІР°РµС‚СЃСЏ РЅР° СЃРІРµС‚СЏС‰РёРµСЃСЏ С‡Р°СЃС‚РёС†С‹
                             rg["alive"] = False
                             events.append((sim_t, "break", note_step + 2, (bl["x"] - cx) / (WIDTH * 0.5)))
                             note_step += 1
@@ -582,12 +582,12 @@ def _iter_rings_frames(cfg: Dict[str, Any], rng: random.Random,
                                     rng.uniform(0.35, 0.72),
                                     rng.uniform(2.2, 4.2),
                                 ))
-                            # Лёгкий импульс после прорыва
+                            # Р›С‘РіРєРёР№ РёРјРїСѓР»СЊСЃ РїРѕСЃР»Рµ РїСЂРѕСЂС‹РІР°
                             bl["vx"] *= 1.03
                             bl["vy"] *= 1.03
                             break
                         else:
-                            # Упругий отскок от дуги кольца + лёгкое подкручивание
+                            # РЈРїСЂСѓРіРёР№ РѕС‚СЃРєРѕРє РѕС‚ РґСѓРіРё РєРѕР»СЊС†Р° + Р»С‘РіРєРѕРµ РїРѕРґРєСЂСѓС‡РёРІР°РЅРёРµ
                             bl["x"] = cx + nx * (R - ball_r - 2.2)
                             bl["y"] = cy + ny * (R - ball_r - 2.2)
                             tang_kick = rg["omega"] * R * 0.14 + rng.uniform(-22.0, 22.0)
@@ -620,7 +620,7 @@ def _iter_rings_frames(cfg: Dict[str, Any], rng: random.Random,
                                 ))
                             break
 
-                # Мягкое ограничение, если шар вылетел к краям кадра в момент респауна
+                # РњСЏРіРєРѕРµ РѕРіСЂР°РЅРёС‡РµРЅРёРµ, РµСЃР»Рё С€Р°СЂ РІС‹Р»РµС‚РµР» Рє РєСЂР°СЏРј РєР°РґСЂР° РІ РјРѕРјРµРЅС‚ СЂРµСЃРїР°СѓРЅР°
                 if bl["x"] < ball_r + 12:
                     bl["x"] = ball_r + 12
                     bl["vx"] = abs(bl["vx"])
@@ -634,13 +634,13 @@ def _iter_rings_frames(cfg: Dict[str, Any], rng: random.Random,
                     bl["y"] = HEIGHT - ball_r - 12
                     bl["vy"] = -abs(bl["vy"])
 
-        # Обновляем шлейф раз в кадр
+        # РћР±РЅРѕРІР»СЏРµРј С€Р»РµР№С„ СЂР°Р· РІ РєР°РґСЂ
         for bl in balls:
             bl["trail"].append((bl["x"], bl["y"]))
             if len(bl["trail"]) > 16:
                 bl["trail"].pop(0)
 
-        # Отрисовка кадра
+        # РћС‚СЂРёСЃРѕРІРєР° РєР°РґСЂР°
         base = np.full((HEIGHT, WIDTH, 3), (8, 4, 4), dtype=np.uint8)
         glow = np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8)
 
@@ -680,9 +680,9 @@ def _iter_spiral_frames(cfg: Dict[str, Any], rng: random.Random,
     channel_w = (r_outer - r_inner) / float(turns)
     half_ch = channel_w * 0.44
 
-    # Предрасчёт координат стенок спирали (внутренняя и внешняя направляющие)
+    # РџСЂРµРґСЂР°СЃС‡С‘С‚ РєРѕРѕСЂРґРёРЅР°С‚ СЃС‚РµРЅРѕРє СЃРїРёСЂР°Р»Рё (РІРЅСѓС‚СЂРµРЅРЅСЏСЏ Рё РІРЅРµС€РЅСЏСЏ РЅР°РїСЂР°РІР»СЏСЋС‰РёРµ)
     def _spiral_pt(th: float, r_offset: float = 0.0) -> Tuple[float, float]:
-        frac = th / theta_max  # 0 = центр, 1 = край
+        frac = th / theta_max  # 0 = С†РµРЅС‚СЂ, 1 = РєСЂР°Р№
         r = r_inner + frac * (r_outer - r_inner) + r_offset
         return cx + math.cos(th) * r, cy + math.sin(th) * r
 
@@ -695,7 +695,7 @@ def _iter_spiral_frames(cfg: Dict[str, Any], rng: random.Random,
             wall_pts.append((int(round(cx + math.cos(th) * r)), int(round(cy + math.sin(th) * r))))
     wall_arr = np.array(wall_pts, dtype=np.int32).reshape((-1, 1, 2))
 
-    # Предрасчёт сотовой сетки вдоль спирального канала
+    # РџСЂРµРґСЂР°СЃС‡С‘С‚ СЃРѕС‚РѕРІРѕР№ СЃРµС‚РєРё РІРґРѕР»СЊ СЃРїРёСЂР°Р»СЊРЅРѕРіРѕ РєР°РЅР°Р»Р°
     def _build_cells(wave_idx: int) -> List[Dict[str, Any]]:
         cells: List[Dict[str, Any]] = []
         th = theta_max - 0.12
@@ -749,7 +749,7 @@ def _iter_spiral_frames(cfg: Dict[str, Any], rng: random.Random,
     total_frames = int(cfg["duration"] * FPS)
     substeps = 4
     sub_dt = 1.0 / (FPS * substeps)
-    # Линейная скорость движения по спирали (px/s)
+    # Р›РёРЅРµР№РЅР°СЏ СЃРєРѕСЂРѕСЃС‚СЊ РґРІРёР¶РµРЅРёСЏ РїРѕ СЃРїРёСЂР°Р»Рё (px/s)
     linear_spd = 175.0 * speed
 
     for frame_i in range(total_frames):
@@ -762,7 +762,7 @@ def _iter_spiral_frames(cfg: Dict[str, Any], rng: random.Random,
             for bl in balls:
                 frac = bl["th"] / theta_max
                 r = r_inner + frac * (r_outer - r_inner)
-                # Движемся по спирали внутрь с постоянной линейной скоростью + живые отскоки от стенок канала
+                # Р”РІРёР¶РµРјСЃСЏ РїРѕ СЃРїРёСЂР°Р»Рё РІРЅСѓС‚СЂСЊ СЃ РїРѕСЃС‚РѕСЏРЅРЅРѕР№ Р»РёРЅРµР№РЅРѕР№ СЃРєРѕСЂРѕСЃС‚СЊСЋ + Р¶РёРІС‹Рµ РѕС‚СЃРєРѕРєРё РѕС‚ СЃС‚РµРЅРѕРє РєР°РЅР°Р»Р°
                 dth = (linear_spd / max(36.0, r)) * sub_dt
                 bl["th"] -= dth
                 bl["wobble_phase"] += bl["wobble_freq"] * speed * sub_dt
@@ -770,7 +770,7 @@ def _iter_spiral_frames(cfg: Dict[str, Any], rng: random.Random,
                 px, py = _spiral_pt(max(0.0, bl["th"]), lat)
                 bl["x"], bl["y"] = px, py
 
-                # Разрушаем соты по пути шара
+                # Р Р°Р·СЂСѓС€Р°РµРј СЃРѕС‚С‹ РїРѕ РїСѓС‚Рё С€Р°СЂР°
                 hit_rad_sq = (ball_r + 12.0) ** 2
                 for cell in cells:
                     if not cell["alive"]:
@@ -793,7 +793,7 @@ def _iter_spiral_frames(cfg: Dict[str, Any], rng: random.Random,
                                 rng.uniform(2.0, 3.6),
                             ))
 
-                # Достиг ядра в центре!
+                # Р”РѕСЃС‚РёРі СЏРґСЂР° РІ С†РµРЅС‚СЂРµ!
                 if bl["th"] <= 0.25:
                     core_pulse = 1.0
                     events.append((sim_t, "burst", note_step + 4, 0.0))
@@ -824,13 +824,13 @@ def _iter_spiral_frames(cfg: Dict[str, Any], rng: random.Random,
         base = np.full((HEIGHT, WIDTH, 3), (8, 4, 4), dtype=np.uint8)
         glow = np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8)
 
-        # Спиральный рельс с неоновым свечением
+        # РЎРїРёСЂР°Р»СЊРЅС‹Р№ СЂРµР»СЊСЃ СЃ РЅРµРѕРЅРѕРІС‹Рј СЃРІРµС‡РµРЅРёРµРј
         rail_col = _sample_palette(palette, (0.1 + wave_idx * 0.27) % 1.0)
         rail_draw = _brighten(rail_col, 1.0 + rail_flash * 0.4)
         cv2.polylines(glow, [wall_arr], False, rail_draw, 6, cv2.LINE_AA)
         cv2.polylines(base, [wall_arr], False, _brighten(rail_draw, 1.1), 2, cv2.LINE_AA)
 
-        # Разрушаемые соты
+        # Р Р°Р·СЂСѓС€Р°РµРјС‹Рµ СЃРѕС‚С‹
         for cell in cells:
             if not cell["alive"]:
                 continue
@@ -839,7 +839,7 @@ def _iter_spiral_frames(cfg: Dict[str, Any], rng: random.Random,
             _draw_hex(base, cell["x"], cell["y"], cell["r"], cell["th"], c, fill_c, 2)
             _draw_hex(glow, cell["x"], cell["y"], cell["r"], cell["th"], c, None, 2)
 
-        # Вращающийся кристалл-ядро в центре
+        # Р’СЂР°С‰Р°СЋС‰РёР№СЃСЏ РєСЂРёСЃС‚Р°Р»Р»-СЏРґСЂРѕ РІ С†РµРЅС‚СЂРµ
         gem_r = 22.0 + core_pulse * 12.0 + math.sin(sim_t * 5.0) * 2.5
         gem_rot = sim_t * 2.2 * speed
         gem_col = _sample_palette(palette, (0.85 + wave_idx * 0.27) % 1.0)
@@ -937,7 +937,7 @@ def _iter_grow_frames(cfg: Dict[str, Any], rng: random.Random,
                             bl["vx"] *= k
                             bl["vy"] *= k
 
-                        # Шар растёт и меняет оттенок при каждом отскоке
+                        # РЁР°СЂ СЂР°СЃС‚С‘С‚ Рё РјРµРЅСЏРµС‚ РѕС‚С‚РµРЅРѕРє РїСЂРё РєР°Р¶РґРѕРј РѕС‚СЃРєРѕРєРµ
                         bl["r"] += growth_step
                         ring_flash = 1.0
                         bl["color"] = _sample_palette(palette, (note_step * 0.07) % 1.0)
@@ -955,7 +955,7 @@ def _iter_grow_frames(cfg: Dict[str, Any], rng: random.Random,
                                 rng.uniform(2.2, 4.0),
                             ))
 
-                        # Достиг максимума — салют и новый цикл!
+                        # Р”РѕСЃС‚РёРі РјР°РєСЃРёРјСѓРјР° вЂ” СЃР°Р»СЋС‚ Рё РЅРѕРІС‹Р№ С†РёРєР»!
                         if bl["r"] >= max_ball_r:
                             events.append((sim_t, "burst", note_step + 3, 0.0))
                             for k in range(48):
@@ -981,7 +981,7 @@ def _iter_grow_frames(cfg: Dict[str, Any], rng: random.Random,
         base = np.full((HEIGHT, WIDTH, 3), (8, 4, 4), dtype=np.uint8)
         glow = np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8)
 
-        # Неоновая арена с плавным переливом цвета
+        # РќРµРѕРЅРѕРІР°СЏ Р°СЂРµРЅР° СЃ РїР»Р°РІРЅС‹Рј РїРµСЂРµР»РёРІРѕРј С†РІРµС‚Р°
         arena_col = _sample_palette(palette, (sim_t * 0.12) % 1.0)
         arena_draw = _brighten(arena_col, 1.0 + ring_flash * 0.55)
         cv2.circle(glow, (int(cx), int(cy)), int(arena_r), arena_draw, 8, cv2.LINE_AA)
@@ -995,7 +995,7 @@ def _iter_grow_frames(cfg: Dict[str, Any], rng: random.Random,
 
 
 # ---------------------------------------------------------------------------
-# Mode 4: Honeycomb Hive — мёдовые соты, лопающиеся при касании шарика
+# Mode 4: Honeycomb Hive вЂ” РјС‘РґРѕРІС‹Рµ СЃРѕС‚С‹, Р»РѕРїР°СЋС‰РёРµСЃСЏ РїСЂРё РєР°СЃР°РЅРёРё С€Р°СЂРёРєР°
 # ---------------------------------------------------------------------------
 
 def _iter_honeycomb_frames(cfg: Dict[str, Any], rng: random.Random,
@@ -1008,7 +1008,7 @@ def _iter_honeycomb_frames(cfg: Dict[str, Any], rng: random.Random,
     sound_reactive = bool(cfg.get("sound_reactive", True))
     palette = cfg["palette"]
 
-    # Чем больше ring_count, тем мельче и чаще соты
+    # Р§РµРј Р±РѕР»СЊС€Рµ ring_count, С‚РµРј РјРµР»СЊС‡Рµ Рё С‡Р°С‰Рµ СЃРѕС‚С‹
     hex_r = max(12.0, 30.0 - (float(cfg["ring_count"]) - 5) * 1.05)
     hit_rad = hex_r + ball_r
 
@@ -1157,7 +1157,7 @@ def _iter_honeycomb_frames(cfg: Dict[str, Any], rng: random.Random,
 
 
 # ---------------------------------------------------------------------------
-# Mode 5: Bubbles — пузыри, всплывающие кверху и лопающиеся под музыку
+# Mode 5: Bubbles вЂ” РїСѓР·С‹СЂРё, РІСЃРїР»С‹РІР°СЋС‰РёРµ РєРІРµСЂС…Сѓ Рё Р»РѕРїР°СЋС‰РёРµСЃСЏ РїРѕРґ РјСѓР·С‹РєСѓ
 # ---------------------------------------------------------------------------
 
 def _iter_bubbles_frames(cfg: Dict[str, Any], rng: random.Random,
@@ -1302,7 +1302,7 @@ def _iter_bubbles_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_wavefield_frames(cfg: Dict[str, Any], rng: random.Random,
                             events: List[Tuple[float, str, int, float]]):
-    """Неоновое волновое поле с одним прыгающим шариком."""
+    """РќРµРѕРЅРѕРІРѕРµ РІРѕР»РЅРѕРІРѕРµ РїРѕР»Рµ СЃ РѕРґРЅРёРј РїСЂС‹РіР°СЋС‰РёРј С€Р°СЂРёРєРѕРј."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     sound_reactive = bool(cfg.get("sound_reactive", True))
@@ -1334,7 +1334,7 @@ def _iter_wavefield_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_gridfield_frames(cfg: Dict[str, Any], rng: random.Random,
                            events: List[Tuple[float, str, int, float]]):
-    """Неоновая сетка, скроллящая вертикально, с прыгающим шариком."""
+    """РќРµРѕРЅРѕРІР°СЏ СЃРµС‚РєР°, СЃРєСЂРѕР»Р»СЏС‰Р°СЏ РІРµСЂС‚РёРєР°Р»СЊРЅРѕ, СЃ РїСЂС‹РіР°СЋС‰РёРј С€Р°СЂРёРєРѕРј."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     sound_reactive = bool(cfg.get("sound_reactive", True))
@@ -1346,14 +1346,14 @@ def _iter_gridfield_frames(cfg: Dict[str, Any], rng: random.Random,
     for frame_i in range(total_frames):
         sim_t = frame_i / float(FPS)
         frame = np.full((HEIGHT, WIDTH, 3), 10, dtype=np.uint8)
-        # вертикальный скролл сетки
+        # РІРµСЂС‚РёРєР°Р»СЊРЅС‹Р№ СЃРєСЂРѕР»Р» СЃРµС‚РєРё
         for i in range(0, WIDTH + 1, 20):
             phase = (i / 40.0) + t * 0.8
             yy = int(HEIGHT * 0.5 + 30 * math.sin(phase) + 15 * math.sin((i / 23.0) + t * 0.5))
             col = _sample_palette(palette, (i / WIDTH + sim_t * 0.1) % 1.0)
             cv2.line(frame, (i, 0), (i, HEIGHT), col, 1)
             cv2.line(frame, (0, yy), (WIDTH, yy), col, 1)
-        # шарик
+        # С€Р°СЂРёРє
         bx += vx / FPS
         by += vy / FPS
         if bx < ball_r: bx = ball_r; vx = abs(vx)
@@ -1369,7 +1369,7 @@ def _iter_gridfield_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_matrix_frames(cfg: Dict[str, Any], rng: random.Random,
                         events: List[Tuple[float, str, int, float]]):
-    """Digital rain: падающие колонки с шариком, палитровые цвета."""
+    """Digital rain: РїР°РґР°СЋС‰РёРµ РєРѕР»РѕРЅРєРё СЃ С€Р°СЂРёРєРѕРј, РїР°Р»РёС‚СЂРѕРІС‹Рµ С†РІРµС‚Р°."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     sound_reactive = bool(cfg.get("sound_reactive", True))
@@ -1378,7 +1378,7 @@ def _iter_matrix_frames(cfg: Dict[str, Any], rng: random.Random,
     vx, vy = rng.uniform(-60, 60), rng.uniform(-40, 40)
     t = 0.0
     total_frames = int(cfg["duration"] * FPS)
-    # состояние колонок: список (x, y, length, speed, color_index)
+    # СЃРѕСЃС‚РѕСЏРЅРёРµ РєРѕР»РѕРЅРѕРє: СЃРїРёСЃРѕРє (x, y, length, speed, color_index)
     cols = []
     n_cols = max(8, WIDTH // 24)
     for i in range(n_cols):
@@ -1392,7 +1392,7 @@ def _iter_matrix_frames(cfg: Dict[str, Any], rng: random.Random,
     for frame_i in range(total_frames):
         sim_t = frame_i / float(FPS)
         frame = np.full((HEIGHT, WIDTH, 3), 6, dtype=np.uint8)
-        # двигаем и рисуем колонки
+        # РґРІРёРіР°РµРј Рё СЂРёСЃСѓРµРј РєРѕР»РѕРЅРєРё
         for c in cols:
             c["y"] += c["spd"] / FPS
             if c["y"] - c["len"] > HEIGHT:
@@ -1405,7 +1405,7 @@ def _iter_matrix_frames(cfg: Dict[str, Any], rng: random.Random,
             y_bot = int(min(HEIGHT - 1, c["y"]))
             if y_bot > y_top:
                 cv2.line(frame, (int(c["x"]), y_top), (int(c["x"]), y_bot), col, 2)
-        # шарик
+        # С€Р°СЂРёРє
         bx += vx / FPS
         by += vy / FPS
         if bx < ball_r: bx = ball_r; vx = abs(vx)
@@ -1421,7 +1421,7 @@ def _iter_matrix_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_neon_waves_frames(cfg: Dict[str, Any], rng: random.Random,
                              events: List[Tuple[float, str, int, float]]):
-    """Неоновые волны: бегущие по синусам полосы + шарик."""
+    """РќРµРѕРЅРѕРІС‹Рµ РІРѕР»РЅС‹: Р±РµРіСѓС‰РёРµ РїРѕ СЃРёРЅСѓСЃР°Рј РїРѕР»РѕСЃС‹ + С€Р°СЂРёРє."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     ball_r = 14.0
@@ -1448,7 +1448,7 @@ def _iter_neon_waves_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_cosmic_pulse_frames(cfg: Dict[str, Any], rng: random.Random,
                               events: List[Tuple[float, str, int, float]]):
-    """Космический импульс: пульсирующий блик в центре + дрейфующие точки."""
+    """РљРѕСЃРјРёС‡РµСЃРєРёР№ РёРјРїСѓР»СЊСЃ: РїСѓР»СЊСЃРёСЂСѓСЋС‰РёР№ Р±Р»РёРє РІ С†РµРЅС‚СЂРµ + РґСЂРµР№С„СѓСЋС‰РёРµ С‚РѕС‡РєРё."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     t = 0.0
@@ -1472,7 +1472,7 @@ def _iter_cosmic_pulse_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_tunnel_frames(cfg: Dict[str, Any], rng: random.Random,
                         events: List[Tuple[float, str, int, float]]):
-    """Туннель: сходящиеся к центру кольца (полёт)."""
+    """РўСѓРЅРЅРµР»СЊ: СЃС…РѕРґСЏС‰РёРµСЃСЏ Рє С†РµРЅС‚СЂСѓ РєРѕР»СЊС†Р° (РїРѕР»С‘С‚)."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     t = 0.0
@@ -1494,7 +1494,7 @@ def _iter_tunnel_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_runner_frames(cfg: Dict[str, Any], rng: random.Random,
                         events: List[Tuple[float, str, int, float]]):
-    """Раннер: шарик бежит вправо/прыгает, дорожки препятствий скроллят влево."""
+    """Р Р°РЅРЅРµСЂ: С€Р°СЂРёРє Р±РµР¶РёС‚ РІРїСЂР°РІРѕ/РїСЂС‹РіР°РµС‚, РґРѕСЂРѕР¶РєРё РїСЂРµРїСЏС‚СЃС‚РІРёР№ СЃРєСЂРѕР»Р»СЏС‚ РІР»РµРІРѕ."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     ball_r = 15.0
@@ -1531,7 +1531,7 @@ def _iter_runner_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_sand_frames(cfg: Dict[str, Any], rng: random.Random,
                       events: List[Tuple[float, str, int, float]]):
-    """Песок: падающие крупинки накапливаются горкой (satisfying collapse)."""
+    """РџРµСЃРѕРє: РїР°РґР°СЋС‰РёРµ РєСЂСѓРїРёРЅРєРё РЅР°РєР°РїР»РёРІР°СЋС‚СЃСЏ РіРѕСЂРєРѕР№ (satisfying collapse)."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     surf = np.zeros((HEIGHT, WIDTH), dtype=np.uint8)
@@ -1571,7 +1571,7 @@ def _iter_sand_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_swarm_frames(cfg: Dict[str, Any], rng: random.Random,
                        events: List[Tuple[float, str, int, float]]):
-    """Рой: десятки мелких шариков дрейфуют и отскакивают, палитровые цвета."""
+    """Р РѕР№: РґРµСЃСЏС‚РєРё РјРµР»РєРёС… С€Р°СЂРёРєРѕРІ РґСЂРµР№С„СѓСЋС‚ Рё РѕС‚СЃРєР°РєРёРІР°СЋС‚, РїР°Р»РёС‚СЂРѕРІС‹Рµ С†РІРµС‚Р°."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     n = int(cfg.get("ball_count") or 30) or 30
@@ -1596,7 +1596,7 @@ def _iter_swarm_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_circuit_frames(cfg: Dict[str, Any], rng: random.Random,
                          events: List[Tuple[float, str, int, float]]):
-    """Неоновая схема: узлы-соединения, бегущий импульс."""
+    """РќРµРѕРЅРѕРІР°СЏ СЃС…РµРјР°: СѓР·Р»С‹-СЃРѕРµРґРёРЅРµРЅРёСЏ, Р±РµРіСѓС‰РёР№ РёРјРїСѓР»СЊСЃ."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     nodes = [(rng.uniform(40, WIDTH - 40), rng.uniform(40, HEIGHT - 40)) for _ in range(14)]
@@ -1620,7 +1620,7 @@ def _iter_circuit_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_boids_frames(cfg: Dict[str, Any], rng: random.Random,
                        events: List[Tuple[float, str, int, float]]):
-    """Стая: 24 шарика со сглаженным рулением, отскоки от краёв."""
+    """РЎС‚Р°СЏ: 24 С€Р°СЂРёРєР° СЃРѕ СЃРіР»Р°Р¶РµРЅРЅС‹Рј СЂСѓР»РµРЅРёРµРј, РѕС‚СЃРєРѕРєРё РѕС‚ РєСЂР°С‘РІ."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     n = 24
@@ -1643,7 +1643,7 @@ def _iter_boids_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_ripple_frames(cfg: Dict[str, Any], rng: random.Random,
                         events: List[Tuple[float, str, int, float]]):
-    """Круги на воде: расходящиеся кольца из случайных центров."""
+    """РљСЂСѓРіРё РЅР° РІРѕРґРµ: СЂР°СЃС…РѕРґСЏС‰РёРµСЃСЏ РєРѕР»СЊС†Р° РёР· СЃР»СѓС‡Р°Р№РЅС‹С… С†РµРЅС‚СЂРѕРІ."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     ripples: List[Dict[str, Any]] = []
@@ -1670,7 +1670,7 @@ def _iter_ripple_frames(cfg: Dict[str, Any], rng: random.Random,
 
 def _iter_firefly_frames(cfg: Dict[str, Any], rng: random.Random,
                          events: List[Tuple[float, str, int, float]]):
-    """Светлячки: точки вспыхивают и гаснут (случайная фаза), дрейф."""
+    """РЎРІРµС‚Р»СЏС‡РєРё: С‚РѕС‡РєРё РІСЃРїС‹С…РёРІР°СЋС‚ Рё РіР°СЃРЅСѓС‚ (СЃР»СѓС‡Р°Р№РЅР°СЏ С„Р°Р·Р°), РґСЂРµР№С„."""
     palette = cfg["palette"]
     speed = float(cfg["speed"])
     n = 40
@@ -1691,7 +1691,7 @@ def _iter_firefly_frames(cfg: Dict[str, Any], rng: random.Random,
 
 
 def generate_video(raw_config: Any, out_path: Path) -> Dict[str, Any]:
-    """Генерирует MP4-видео «Шарики» по настройкам и сохраняет в `out_path`."""
+    """Р“РµРЅРµСЂРёСЂСѓРµС‚ MP4-РІРёРґРµРѕ В«РЁР°СЂРёРєРёВ» РїРѕ РЅР°СЃС‚СЂРѕР№РєР°Рј Рё СЃРѕС…СЂР°РЅСЏРµС‚ РІ `out_path`."""
     cfg = normalize_config(raw_config)
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1743,7 +1743,7 @@ def generate_video(raw_config: Any, out_path: Path) -> Dict[str, Any]:
     tmp_wav = out_path.parent / f".balls_a_{token}.wav"
     tmp_final = out_path.parent / f".balls_out_{token}.mp4"
 
-    # Шаг 1: кодируем видеопоток на лету (rawvideo -> libx264) и собираем аудио-события
+    # РЁР°Рі 1: РєРѕРґРёСЂСѓРµРј РІРёРґРµРѕРїРѕС‚РѕРє РЅР° Р»РµС‚Сѓ (rawvideo -> libx264) Рё СЃРѕР±РёСЂР°РµРј Р°СѓРґРёРѕ-СЃРѕР±С‹С‚РёСЏ
     v_cmd = [
         ffmpeg(), "-y", "-v", "error",
         "-f", "rawvideo", "-vcodec", "rawvideo",
@@ -1771,9 +1771,9 @@ def generate_video(raw_config: Any, out_path: Path) -> Dict[str, Any]:
         rc = proc.wait(timeout=120)
         if rc != 0 or not tmp_video.is_file():
             err = stderr_bytes.decode("utf-8", errors="ignore").strip()[:220]
-            raise RuntimeError(f"FFmpeg не смог закодировать видео шариков: {err or f'code {rc}'}")
+            raise RuntimeError(f"FFmpeg РЅРµ СЃРјРѕРі Р·Р°РєРѕРґРёСЂРѕРІР°С‚СЊ РІРёРґРµРѕ С€Р°СЂРёРєРѕРІ: {err or f'code {rc}'}")
 
-        # Шаг 2: синтезируем музыкальную дорожку отскоков и муксим с видео
+        # РЁР°Рі 2: СЃРёРЅС‚РµР·РёСЂСѓРµРј РјСѓР·С‹РєР°Р»СЊРЅСѓСЋ РґРѕСЂРѕР¶РєСѓ РѕС‚СЃРєРѕРєРѕРІ Рё РјСѓРєСЃРёРј СЃ РІРёРґРµРѕ
         _synthesize_wav(tmp_wav, float(cfg["duration"]), events, bool(cfg["sound"]))
         mux_cmd = [
             ffmpeg(), "-y", "-v", "error",
@@ -1793,7 +1793,7 @@ def generate_video(raw_config: Any, out_path: Path) -> Dict[str, Any]:
         )
         if mux.returncode != 0 or not tmp_final.is_file():
             err = (mux.stderr or b"").decode("utf-8", errors="ignore").strip()[:220]
-            raise RuntimeError(f"FFmpeg не смог добавить звук к видео шариков: {err or f'code {mux.returncode}'}")
+            raise RuntimeError(f"FFmpeg РЅРµ СЃРјРѕРі РґРѕР±Р°РІРёС‚СЊ Р·РІСѓРє Рє РІРёРґРµРѕ С€Р°СЂРёРєРѕРІ: {err or f'code {mux.returncode}'}")
 
         os.replace(tmp_final, out_path)
     finally:
@@ -1815,3 +1815,5 @@ def generate_video(raw_config: Any, out_path: Path) -> Dict[str, Any]:
         "duration": float(cfg["duration"]),
         "events": len(events),
     }
+
+

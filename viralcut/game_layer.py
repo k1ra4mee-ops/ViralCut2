@@ -198,6 +198,8 @@ def list_clips(group: Optional[str] = None) -> List[Dict[str, Any]]:
                 continue
             out.append(pub)
     for spec in BUILTIN_LOOPS:
+        if spec.get("builtin"):
+            continue
         spec_group = normalize_group(spec.get("group"), default="video")
         if want_group and spec_group != want_group:
             continue
@@ -274,7 +276,8 @@ def add_clip(filename: str, data_path: Path, tags: Any = None, *,
     if not info.get("has_video") or not info.get("duration"):
         raise ValueError("Файл не похож на видео")
     raw_name = name if (name and str(name).strip()) else Path(filename or "clip").stem
-    clean_name = re.sub(r"[^\w\-. ()·А-Яа-яЁё]+", " ", str(raw_name)).strip()[:64] or "Игровой ролик"
+    clean_name = re.sub(r"[^\w\-. ()А-Яа-яЁё]+", " ", str(raw_name)).strip()[:64] or "Игровой ролик"
+    clean_name = re.split(r"\s*[·\u00b7]\s*", clean_name)[0].strip()
     cid = "game_" + hashlib.sha1(f"{clean_name}:{time.time()}:{os.urandom(3).hex()}".encode("utf-8")).hexdigest()[:10]
     GAME_DIR.mkdir(parents=True, exist_ok=True)
     target = GAME_DIR / f"{cid}{suffix}"
@@ -309,12 +312,13 @@ def generate_ball_clip(raw_config: Any) -> Dict[str, Any]:
     try:
         res = balls_gen.generate_video(cfg, tmp)
         tags = ["balls", cfg["mode"], cfg["palette"]]
+        plain_name = str(cfg.get("name") or "").strip() or balls_gen.MODE_LABELS.get(cfg.get("mode"), cfg.get("mode", "rings"))
         return add_clip(
             f"{cfg['mode']}_{cfg['palette']}.mp4",
             tmp,
             tags=tags,
             group="balls",
-            name=cfg["name"],
+            name=plain_name,
             generator_config=res["config"],
         )
     except Exception:

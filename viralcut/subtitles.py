@@ -1,13 +1,13 @@
-"""Генерация ASS-субтитров: шрифт, размер и положение настраиваются."""
+﻿"""Р“РµРЅРµСЂР°С†РёСЏ ASS-СЃСѓР±С‚РёС‚СЂРѕРІ: С€СЂРёС„С‚, СЂР°Р·РјРµСЂ Рё РїРѕР»РѕР¶РµРЅРёРµ РЅР°СЃС‚СЂР°РёРІР°СЋС‚СЃСЏ."""
 from __future__ import annotations
 
 import html
 
 
 def _clean_ass_token(text: str) -> str:
-    """Убирает артефакты из транскрипта: HTML-сущности (&gt; &nbsp; и т.п.),
-    маски-подсказки [__]/[&nbsp;__&nbsp;] и склейку, чтобы во вшитых субтитрах
-    не всплывали «случайные символы» и пустые квадратные скобки."""
+    """РЈР±РёСЂР°РµС‚ Р°СЂС‚РµС„Р°РєС‚С‹ РёР· С‚СЂР°РЅСЃРєСЂРёРїС‚Р°: HTML-СЃСѓС‰РЅРѕСЃС‚Рё (&gt; &nbsp; Рё С‚.Рї.),
+    РјР°СЃРєРё-РїРѕРґСЃРєР°Р·РєРё [__]/[&nbsp;__&nbsp;] Рё СЃРєР»РµР№РєСѓ, С‡С‚РѕР±С‹ РІРѕ РІС€РёС‚С‹С… СЃСѓР±С‚РёС‚СЂР°С…
+    РЅРµ РІСЃРїР»С‹РІР°Р»Рё В«СЃР»СѓС‡Р°Р№РЅС‹Рµ СЃРёРјРІРѕР»С‹В» Рё РїСѓСЃС‚С‹Рµ РєРІР°РґСЂР°С‚РЅС‹Рµ СЃРєРѕР±РєРё."""
     if not isinstance(text, str):
         return text
     t = html.unescape(text)
@@ -46,8 +46,8 @@ ASPECT_RES = {
     "4:3": (1440, 1080),
     "21:9": (2560, 1080),
 }
-# Масштаб шрифта относительно вертикального эталона 9:16, чтобы субтитры
-# оставались читаемыми и пропорциональными в квадратном и горизонтальном кадре.
+# РњР°СЃС€С‚Р°Р± С€СЂРёС„С‚Р° РѕС‚РЅРѕСЃРёС‚РµР»СЊРЅРѕ РІРµСЂС‚РёРєР°Р»СЊРЅРѕРіРѕ СЌС‚Р°Р»РѕРЅР° 9:16, С‡С‚РѕР±С‹ СЃСѓР±С‚РёС‚СЂС‹
+# РѕСЃС‚Р°РІР°Р»РёСЃСЊ С‡РёС‚Р°РµРјС‹РјРё Рё РїСЂРѕРїРѕСЂС†РёРѕРЅР°Р»СЊРЅС‹РјРё РІ РєРІР°РґСЂР°С‚РЅРѕРј Рё РіРѕСЂРёР·РѕРЅС‚Р°Р»СЊРЅРѕРј РєР°РґСЂРµ.
 ASPECT_FONT_SCALE = {
     "9:16": 1.0,
     "2:3": 0.96,
@@ -84,12 +84,17 @@ ACCENT_PALETTE = {
 }
 ACCENTS = {key: value[1] for key, value in ACCENT_PALETTE.items()}
 ANIMATIONS = ("pop", "wordpop", "bounce", "slide", "fade", "none")
+
+# Р¦РІРµС‚Р° В«РїРѕ СЃРјРµРЅРµ РіРѕРІРѕСЂСЏС‰РµРіРѕВ» (РїСЂРёР±Р»РёР¶РµРЅРёРµ Р±РµР· РґРёР°СЂРёР·Р°С†РёРё): РЅРѕРІС‹Р№ С†РІРµС‚ РЅР°
+# РєР°Р¶РґРѕР№ СЃРјРµРЅРµ СЂРµРїР»РёРєРё (РїР°СѓР·Р° >1.2СЃ РёР»Рё РјР°СЂРєРµСЂ >>). ASS BGR-hex &HBBGGRR&.
+TURN_COLORS = ("&H00FFFF&", "&H00FF9A&", "&H9AFF00&", "&HFF99FF&", "&H99FFFF&",
+               "&HFFCC00&", "&H00CCFF&", "&HFF6699&")
 SUB_STYLES = ("classic", "plate", "neon", "shadow", "minimal")
 _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def hex_to_ass_color(value: str, fallback: str = "&H4AE2FF&") -> str:
-    """Преобразует именованный акцент или `#RRGGBB` в ASS-формат `&HBBGGRR&`."""
+    """РџСЂРµРѕР±СЂР°Р·СѓРµС‚ РёРјРµРЅРѕРІР°РЅРЅС‹Р№ Р°РєС†РµРЅС‚ РёР»Рё `#RRGGBB` РІ ASS-С„РѕСЂРјР°С‚ `&HBBGGRR&`."""
     raw = str(value or "").strip()
     if raw in ACCENTS:
         return ACCENTS[raw]
@@ -103,7 +108,7 @@ def is_valid_color(value: str) -> bool:
     raw = str(value or "").strip()
     return raw in ACCENTS or bool(_HEX_RE.match(raw))
 
-# key -> family в TTF, файл, метрики для одинаковой визуальной высоты и переносов
+# key -> family РІ TTF, С„Р°Р№Р», РјРµС‚СЂРёРєРё РґР»СЏ РѕРґРёРЅР°РєРѕРІРѕР№ РІРёР·СѓР°Р»СЊРЅРѕР№ РІС‹СЃРѕС‚С‹ Рё РїРµСЂРµРЅРѕСЃРѕРІ
 FONTS: Dict[str, Dict[str, Any]] = {
     "montserrat": {
         "label": "Montserrat", "family": "Montserrat ExtraBold",
@@ -217,8 +222,8 @@ FONTS: Dict[str, Dict[str, Any]] = {
 
 POSITIONS = ("bottom", "middle", "top")
 
-# Темп субтитров: сколько слов в реплике и сколько она висит после речи.
-# «Спокойно» — короткие реплики и пауза на чтение, «Быстро» — плотная нарезка.
+# РўРµРјРї СЃСѓР±С‚РёС‚СЂРѕРІ: СЃРєРѕР»СЊРєРѕ СЃР»РѕРІ РІ СЂРµРїР»РёРєРµ Рё СЃРєРѕР»СЊРєРѕ РѕРЅР° РІРёСЃРёС‚ РїРѕСЃР»Рµ СЂРµС‡Рё.
+# В«РЎРїРѕРєРѕР№РЅРѕВ» вЂ” РєРѕСЂРѕС‚РєРёРµ СЂРµРїР»РёРєРё Рё РїР°СѓР·Р° РЅР° С‡С‚РµРЅРёРµ, В«Р‘С‹СЃС‚СЂРѕВ» вЂ” РїР»РѕС‚РЅР°СЏ РЅР°СЂРµР·РєР°.
 SPEED_PRESETS = {
     "calm": {"max_words": 8, "max_chars": 30, "max_gap": 1.10, "hold": 0.60, "min_cue": 1.8, "fade": (90, 130)},
     "normal": {"max_words": 6, "max_chars": 24, "max_gap": 0.80, "hold": 0.40, "min_cue": 1.4, "fade": (75, 105)},
@@ -247,7 +252,7 @@ _EMOJI_RE = re.compile(
     "[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U0001F1E6-\U0001F1FF\u2190-\u21FF\u2B00-\u2BFF]+"
 )
 
-# эмпирические коэффициенты libass: кегль ~0.45 от номинала, ширина символа ~0.62
+# СЌРјРїРёСЂРёС‡РµСЃРєРёРµ РєРѕСЌС„С„РёС†РёРµРЅС‚С‹ libass: РєРµРіР»СЊ ~0.45 РѕС‚ РЅРѕРјРёРЅР°Р»Р°, С€РёСЂРёРЅР° СЃРёРјРІРѕР»Р° ~0.62
 _RENDER_FACTOR = 0.45
 _WIDTH_FACTOR = 0.62
 _SAFE_WIDTH = 940.0
@@ -288,16 +293,16 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-# Запас по ширине: если libass не найдёт наш шрифт и подставит системный,
-# он обычно шире на 15–20%, и без запаса строки вылезали за кадр.
+# Р—Р°РїР°СЃ РїРѕ С€РёСЂРёРЅРµ: РµСЃР»Рё libass РЅРµ РЅР°Р№РґС‘С‚ РЅР°С€ С€СЂРёС„С‚ Рё РїРѕРґСЃС‚Р°РІРёС‚ СЃРёСЃС‚РµРјРЅС‹Р№,
+# РѕРЅ РѕР±С‹С‡РЅРѕ С€РёСЂРµ РЅР° 15вЂ“20%, Рё Р±РµР· Р·Р°РїР°СЃР° СЃС‚СЂРѕРєРё РІС‹Р»РµР·Р°Р»Рё Р·Р° РєР°РґСЂ.
 _WIDTH_RESERVE = 1.15
-# Оценка ширины для авто-уменьшения: системный шрифт-замена шире нашего на
-# 15–20%, поэтому считаем с запасом — иначе уменьшение просто не срабатывало.
+# РћС†РµРЅРєР° С€РёСЂРёРЅС‹ РґР»СЏ Р°РІС‚Рѕ-СѓРјРµРЅСЊС€РµРЅРёСЏ: СЃРёСЃС‚РµРјРЅС‹Р№ С€СЂРёС„С‚-Р·Р°РјРµРЅР° С€РёСЂРµ РЅР°С€РµРіРѕ РЅР°
+# 15вЂ“20%, РїРѕСЌС‚РѕРјСѓ СЃС‡РёС‚Р°РµРј СЃ Р·Р°РїР°СЃРѕРј вЂ” РёРЅР°С‡Рµ СѓРјРµРЅСЊС€РµРЅРёРµ РїСЂРѕСЃС‚Рѕ РЅРµ СЃСЂР°Р±Р°С‚С‹РІР°Р»Рѕ.
 _SHRINK_RESERVE = 1.18
 
 
 def _char_advance(font: Dict[str, Any], size: int) -> float:
-    """Средняя ширина символа в пикселях для этого шрифта и размера."""
+    """РЎСЂРµРґРЅСЏСЏ С€РёСЂРёРЅР° СЃРёРјРІРѕР»Р° РІ РїРёРєСЃРµР»СЏС… РґР»СЏ СЌС‚РѕРіРѕ С€СЂРёС„С‚Р° Рё СЂР°Р·РјРµСЂР°."""
     return max(0.3, float(font["avg"])) * max(20, size) * _WIDTH_FACTOR
 
 
@@ -338,7 +343,7 @@ def _cues(words: List[Dict[str, Any]], max_chars: int = 32, max_words: int = 6,
                 cues.append(cur)
                 cur = []
         cur.append(w)
-        if re.search(r"[.!?…]$", token):
+        if re.search(r"[.!?вЂ¦]$", token):
             cues.append(cur)
             cur = []
     if cur:
@@ -348,7 +353,7 @@ def _cues(words: List[Dict[str, Any]], max_chars: int = 32, max_words: int = 6,
 
 def _merge_short_cues(cues: List[List[Dict[str, Any]]], clip_len: float,
                       max_chars: int, max_words: int) -> List[List[Dict[str, Any]]]:
-    """Объединяет слишком короткие реплики, если вместе они помещаются в кадр."""
+    """РћР±СЉРµРґРёРЅСЏРµС‚ СЃР»РёС€РєРѕРј РєРѕСЂРѕС‚РєРёРµ СЂРµРїР»РёРєРё, РµСЃР»Рё РІРјРµСЃС‚Рµ РѕРЅРё РїРѕРјРµС‰Р°СЋС‚СЃСЏ РІ РєР°РґСЂ."""
     merged: List[List[Dict[str, Any]]] = []
 
     def fits(left: List[Dict[str, Any]], right: List[Dict[str, Any]]) -> bool:
@@ -376,7 +381,7 @@ def _merge_short_cues(cues: List[List[Dict[str, Any]]], clip_len: float,
 def _pos_tag(position: str, offset: int, free_pos: Optional[List[float]] = None,
              play_w: int = PLAY_W, play_h: int = PLAY_H,
              split_ratio: Optional[float] = None) -> str:
-    """Возвращает override-тег положения. offset > 0 — выше/дальше от края."""
+    """Р’РѕР·РІСЂР°С‰Р°РµС‚ override-С‚РµРі РїРѕР»РѕР¶РµРЅРёСЏ. offset > 0 вЂ” РІС‹С€Рµ/РґР°Р»СЊС€Рµ РѕС‚ РєСЂР°СЏ."""
     if free_pos and len(free_pos) == 2:
         try:
             fx = max(0.05, min(0.95, float(free_pos[0])))
@@ -404,12 +409,12 @@ def _pos_tag(position: str, offset: int, free_pos: Optional[List[float]] = None,
 
 
 def _plain(token: str) -> str:
-    return re.sub(r"[^\w]+", "", str(token or "").lower().replace("ё", "е"))
+    return re.sub(r"[^\w]+", "", str(token or "").lower().replace("С‘", "Рµ"))
 
 
 def to_srt(words: List[Dict[str, Any]], start: float, end: float,
            max_words: int = 6) -> str:
-    """SRT для тех, кто монтирует сам: слова собираются в короткие реплики."""
+    """SRT РґР»СЏ С‚РµС…, РєС‚Рѕ РјРѕРЅС‚РёСЂСѓРµС‚ СЃР°Рј: СЃР»РѕРІР° СЃРѕР±РёСЂР°СЋС‚СЃСЏ РІ РєРѕСЂРѕС‚РєРёРµ СЂРµРїР»РёРєРё."""
     def stamp(seconds: float) -> str:
         total = max(0, round((float(seconds) - start) * 1000))
         seconds, millis = divmod(total, 1000)
@@ -424,7 +429,7 @@ def to_srt(words: List[Dict[str, Any]], start: float, end: float,
             continue
         current.append(w)
         text = " ".join(x["word"] for x in current)
-        if len(current) >= max_words or text.rstrip().endswith((".", "!", "?", "…")):
+        if len(current) >= max_words or text.rstrip().endswith((".", "!", "?", "вЂ¦")):
             cues.append(current)
             current = []
     if current:
@@ -441,12 +446,12 @@ def to_srt(words: List[Dict[str, Any]], start: float, end: float,
 
 
 def retime_words(words: List[Dict[str, Any]], text: str) -> List[Dict[str, Any]]:
-    """Переносит правленый текст обратно на тайминги слов.
+    """РџРµСЂРµРЅРѕСЃРёС‚ РїСЂР°РІР»РµРЅС‹Р№ С‚РµРєСЃС‚ РѕР±СЂР°С‚РЅРѕ РЅР° С‚Р°Р№РјРёРЅРіРё СЃР»РѕРІ.
 
-    Пользователь исправляет «бак» на «баг» или имя бренда, а субтитры должны
-    остаться синхронными: неизменённые слова сохраняют свои тайминги, новые
-    распределяются по времени заменённого куска. Так правка текста не требует
-    ручной расстановки времени по словам.
+    РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РёСЃРїСЂР°РІР»СЏРµС‚ В«Р±Р°РєВ» РЅР° В«Р±Р°РіВ» РёР»Рё РёРјСЏ Р±СЂРµРЅРґР°, Р° СЃСѓР±С‚РёС‚СЂС‹ РґРѕР»Р¶РЅС‹
+    РѕСЃС‚Р°С‚СЊСЃСЏ СЃРёРЅС…СЂРѕРЅРЅС‹РјРё: РЅРµРёР·РјРµРЅС‘РЅРЅС‹Рµ СЃР»РѕРІР° СЃРѕС…СЂР°РЅСЏСЋС‚ СЃРІРѕРё С‚Р°Р№РјРёРЅРіРё, РЅРѕРІС‹Рµ
+    СЂР°СЃРїСЂРµРґРµР»СЏСЋС‚СЃСЏ РїРѕ РІСЂРµРјРµРЅРё Р·Р°РјРµРЅС‘РЅРЅРѕРіРѕ РєСѓСЃРєР°. РўР°Рє РїСЂР°РІРєР° С‚РµРєСЃС‚Р° РЅРµ С‚СЂРµР±СѓРµС‚
+    СЂСѓС‡РЅРѕР№ СЂР°СЃСЃС‚Р°РЅРѕРІРєРё РІСЂРµРјРµРЅРё РїРѕ СЃР»РѕРІР°Рј.
     """
     import difflib
 
@@ -471,7 +476,7 @@ def retime_words(words: List[Dict[str, Any]], text: str) -> List[Dict[str, Any]]
             continue
         if tag == "delete":
             continue
-        # replace / insert: растягиваем новые слова на время исходного куска
+        # replace / insert: СЂР°СЃС‚СЏРіРёРІР°РµРј РЅРѕРІС‹Рµ СЃР»РѕРІР° РЅР° РІСЂРµРјСЏ РёСЃС…РѕРґРЅРѕРіРѕ РєСѓСЃРєР°
         if i1 < i2:
             t0 = float(original[i1]["start"])
             t1 = float(original[i2 - 1]["end"])
@@ -483,7 +488,7 @@ def retime_words(words: List[Dict[str, Any]], text: str) -> List[Dict[str, Any]]
                 t0 = float(original[-1].get("end", 0.0))
                 t1 = t0 + 0.4
         if j2 - j1 == 1 and i2 > i1:
-            # одно слово вместо куска — оставляем ровно исходный интервал
+            # РѕРґРЅРѕ СЃР»РѕРІРѕ РІРјРµСЃС‚Рѕ РєСѓСЃРєР° вЂ” РѕСЃС‚Р°РІР»СЏРµРј СЂРѕРІРЅРѕ РёСЃС…РѕРґРЅС‹Р№ РёРЅС‚РµСЂРІР°Р»
             out.append({"word": new_tokens[j1], "start": round(t0, 3), "end": round(t1, 3)})
             continue
         count = max(1, j2 - j1)
@@ -510,7 +515,7 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
               outline_width: int = 7,
               outline_color: str = "#000000",
               split_ratio: Optional[float] = None) -> str:
-    """Собирает ASS-файл для фрагмента. Тайминги слов абсолютные (от начала видео)."""
+    """РЎРѕР±РёСЂР°РµС‚ ASS-С„Р°Р№Р» РґР»СЏ С„СЂР°РіРјРµРЅС‚Р°. РўР°Р№РјРёРЅРіРё СЃР»РѕРІ Р°Р±СЃРѕР»СЋС‚РЅС‹Рµ (РѕС‚ РЅР°С‡Р°Р»Р° РІРёРґРµРѕ)."""
     play_w, play_h = ASPECT_RES.get(aspect, (PLAY_W, PLAY_H))
     font_scale = ASPECT_FONT_SCALE.get(aspect, 1.0)
     safe_width = round(play_w * (940.0 / 1080.0), 1)
@@ -597,7 +602,7 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
             continue
         if uppercase:
             token = token.upper()
-        # На точности ASS последнему слову нужна хотя бы одна сотая секунды.
+        # РќР° С‚РѕС‡РЅРѕСЃС‚Рё ASS РїРѕСЃР»РµРґРЅРµРјСѓ СЃР»РѕРІСѓ РЅСѓР¶РЅР° С…РѕС‚СЏ Р±С‹ РѕРґРЅР° СЃРѕС‚Р°СЏ СЃРµРєСѓРЅРґС‹.
         local.append({"word": token, "start": min(s, round(clip_len, 2) - 0.01),
                       "end": min(e, clip_len)})
 
@@ -606,10 +611,10 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
     if show_hook and hook.strip():
         hook_text = _clean(hook).upper() if uppercase else _clean(hook)
         if len(hook_text) > 50:
-            hook_text = hook_text[:49].rsplit(" ", 1)[0].rstrip(" ,.-—") + "…"
+            hook_text = hook_text[:49].rsplit(" ", 1)[0].rstrip(" ,.-вЂ”") + "вЂ¦"
         hook_lines = _wrap(hook_text, max(10, int(chars * 1.15)), 3)
         body = "\\N".join(hook_lines)
-        # Хук тоже не должен вылезать за кадр при широком подставленном шрифте.
+        # РҐСѓРє С‚РѕР¶Рµ РЅРµ РґРѕР»Р¶РµРЅ РІС‹Р»РµР·Р°С‚СЊ Р·Р° РєР°РґСЂ РїСЂРё С€РёСЂРѕРєРѕРј РїРѕРґСЃС‚Р°РІР»РµРЅРЅРѕРј С€СЂРёС„С‚Рµ.
         hook_widest = max((len(line) for line in hook_lines), default=0) * _char_advance(
             info, hook_size_eff)
         hook_shrink = 1.0
@@ -618,7 +623,7 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
         hook_size_tag = (f"\\fs{max(28, int(round(hook_size_eff * hook_shrink)))}"
                          if hook_shrink < 0.995 else "")
         start, end = 0.15, min(clip_len - 0.1, max(1.8, min(4.2, clip_len * 0.3)))
-        # если субтитры сверху — хук уводим вниз, чтобы не перекрывались
+        # РµСЃР»Рё СЃСѓР±С‚РёС‚СЂС‹ СЃРІРµСЂС…Сѓ вЂ” С…СѓРє СѓРІРѕРґРёРј РІРЅРёР·, С‡С‚РѕР±С‹ РЅРµ РїРµСЂРµРєСЂС‹РІР°Р»РёСЃСЊ
         hook_y_bottom = int(round(play_h * (1700.0 / 1920.0)))
         hook_y_top = int(round(play_h * (240.0 / 1920.0)))
         hook_pos = (f"\\an2\\pos({play_w // 2},{hook_y_bottom})" if position == "top"
@@ -630,8 +635,8 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
             f"{body}"
         )
 
-    # Короткие реплики + караоке-подсветка: текст не «мигает» на каждом слове,
-    # а плавно закрашивается цветом акцента и висит ещё немного после речи.
+    # РљРѕСЂРѕС‚РєРёРµ СЂРµРїР»РёРєРё + РєР°СЂР°РѕРєРµ-РїРѕРґСЃРІРµС‚РєР°: С‚РµРєСЃС‚ РЅРµ В«РјРёРіР°РµС‚В» РЅР° РєР°Р¶РґРѕРј СЃР»РѕРІРµ,
+    # Р° РїР»Р°РІРЅРѕ Р·Р°РєСЂР°С€РёРІР°РµС‚СЃСЏ С†РІРµС‚РѕРј Р°РєС†РµРЅС‚Р° Рё РІРёСЃРёС‚ РµС‰С‘ РЅРµРјРЅРѕРіРѕ РїРѕСЃР»Рµ СЂРµС‡Рё.
     cue_chars = max(12, min(int(chars * 2 - 2), int(preset["max_chars"])))
     max_words = int(preset["max_words"])
     cues = _cues(local, max_chars=cue_chars, max_words=max_words, max_gap=float(preset["max_gap"]))
@@ -639,8 +644,17 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
     fade_in, fade_out = preset["fade"]
     clip_end_cs = max(1, int(round(clip_len * 100)))
     last_sub_end_cs = 0
+    turn_state = {"last_end": -1.0, "turn": 0}
     for index, cue in enumerate(cues):
-        raw_cue_start_cs = int(round(cue[0]["start"] * 100))
+        cue0 = cue[0]
+        gap = cue0["start"] - turn_state["last_end"] if turn_state["last_end"] >= 0 else 1e9
+        cue_text_lc = " ".join(str(w.get("word", "")) for w in cue).lower()
+        if gap > 1.2 or cue_text_lc.startswith(">>") or " >> " in cue_text_lc:
+            turn_state["turn"] += 1
+        turn_color = TURN_COLORS[turn_state["turn"] % len(TURN_COLORS)]
+        spoken_end_word = max(float(w["end"]) for w in cue)
+        turn_state["last_end"] = max(turn_state["last_end"], spoken_end_word)
+        raw_cue_start_cs = int(round(cue0["start"] * 100))
         cue_start_cs = max(last_sub_end_cs, raw_cue_start_cs)
         spoken_end = max(word["end"] for word in cue)
         next_start = cues[index + 1][0]["start"] if index + 1 < len(cues) else clip_len
@@ -656,14 +670,14 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
         cue_end = cue_end_cs / 100.0
         tokens = [w["word"] for w in cue]
         tokens = [_clean_ass_token(t) for t in tokens]
-        # перенос строк: 1–2 строки, сбалансированные по ширине
+        # РїРµСЂРµРЅРѕСЃ СЃС‚СЂРѕРє: 1вЂ“2 СЃС‚СЂРѕРєРё, СЃР±Р°Р»Р°РЅСЃРёСЂРѕРІР°РЅРЅС‹Рµ РїРѕ С€РёСЂРёРЅРµ
         line_groups = [[i for i in range(len(tokens))]]
         total_len = sum(len(t) + 1 for t in tokens) - 1
         if total_len > chars and len(tokens) > 1:
-            # Переносим всегда, когда текст не влезает в одну строку: раньше при
-            # неудачном подборе вся реплика оставалась одной длинной строкой и
-            # уезжала за края кадра. Теперь выбираем разбиение с самой короткой
-            # «длинной» строкой.
+            # РџРµСЂРµРЅРѕСЃРёРј РІСЃРµРіРґР°, РєРѕРіРґР° С‚РµРєСЃС‚ РЅРµ РІР»РµР·Р°РµС‚ РІ РѕРґРЅСѓ СЃС‚СЂРѕРєСѓ: СЂР°РЅСЊС€Рµ РїСЂРё
+            # РЅРµСѓРґР°С‡РЅРѕРј РїРѕРґР±РѕСЂРµ РІСЃСЏ СЂРµРїР»РёРєР° РѕСЃС‚Р°РІР°Р»Р°СЃСЊ РѕРґРЅРѕР№ РґР»РёРЅРЅРѕР№ СЃС‚СЂРѕРєРѕР№ Рё
+            # СѓРµР·Р¶Р°Р»Р° Р·Р° РєСЂР°СЏ РєР°РґСЂР°. РўРµРїРµСЂСЊ РІС‹Р±РёСЂР°РµРј СЂР°Р·Р±РёРµРЅРёРµ СЃ СЃР°РјРѕР№ РєРѕСЂРѕС‚РєРѕР№
+            # В«РґР»РёРЅРЅРѕР№В» СЃС‚СЂРѕРєРѕР№.
             best, best_score = None, None
             for split in range(1, len(tokens)):
                 left = " ".join(tokens[:split])
@@ -674,7 +688,7 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
             if best:
                 line_groups = [list(range(best)), list(range(best, len(tokens)))]
 
-        # длительности \k: каждое слово подсвечивается ровно в свой момент
+        # РґР»РёС‚РµР»СЊРЅРѕСЃС‚Рё \k: РєР°Р¶РґРѕРµ СЃР»РѕРІРѕ РїРѕРґСЃРІРµС‡РёРІР°РµС‚СЃСЏ СЂРѕРІРЅРѕ РІ СЃРІРѕР№ РјРѕРјРµРЅС‚
         karaoke: List[int] = []
         for wi, word in enumerate(cue):
             nxt = cue[wi + 1]["start"] if wi + 1 < len(cue) else cue_end
@@ -682,18 +696,31 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
 
         rendered: List[str] = []
         for group in line_groups:
-            rendered.append(" ".join(
-                f"{{\\k{karaoke[ti]}}}{tokens[ti]}" for ti in group
-            ))
-        body = _clean_ass_body("\\N".join(rendered))
-        # Если строка шире безопасной области (длинное слово или подставленный
-        # системный шрифт), уменьшаем кегль этой реплики: текст остаётся в кадре.
+            seg = " ".join(f"{{\\k{karaoke[ti]}}}{tokens[ti]}" for ti in group)
+            if turn_color:
+                seg = f"{{\\c{turn_color}}}{seg}{{\\c}}"
+            rendered.append(seg)
+        karaoke_total = sum(karaoke)
+        expected_cs = int(round((cue_end - cue_start) * 100))
+        fallback_plain = abs(karaoke_total - expected_cs) > 100 and len(cues) > 1
+        if fallback_plain:
+            plain_groups = []
+            for group in line_groups:
+                seg = " ".join(tokens[ti] for ti in group)
+                if turn_color:
+                    seg = f"{{\\c{turn_color}}}{seg}{{\\c}}"
+                plain_groups.append(seg)
+            body = _clean_ass_body("\\N".join(plain_groups))
+        else:
+            body = _clean_ass_body("\\N".join(rendered))
+        # Р•СЃР»Рё СЃС‚СЂРѕРєР° С€РёСЂРµ Р±РµР·РѕРїР°СЃРЅРѕР№ РѕР±Р»Р°СЃС‚Рё (РґР»РёРЅРЅРѕРµ СЃР»РѕРІРѕ РёР»Рё РїРѕРґСЃС‚Р°РІР»РµРЅРЅС‹Р№
+        # СЃРёСЃС‚РµРјРЅС‹Р№ С€СЂРёС„С‚), СѓРјРµРЅСЊС€Р°РµРј РєРµРіР»СЊ СЌС‚РѕР№ СЂРµРїР»РёРєРё: С‚РµРєСЃС‚ РѕСЃС‚Р°С‘С‚СЃСЏ РІ РєР°РґСЂРµ.
         advance = _char_advance(info, size)
         widest = max((len(" ".join(tokens[i] for i in group)) for group in line_groups),
                      default=0)
         width_px = widest * advance
-        # Длинное слово перенести нельзя: его строка почти наверняка вылезет за
-        # края, если libass подставит более широкий системный шрифт.
+        # Р”Р»РёРЅРЅРѕРµ СЃР»РѕРІРѕ РїРµСЂРµРЅРµСЃС‚Рё РЅРµР»СЊР·СЏ: РµРіРѕ СЃС‚СЂРѕРєР° РїРѕС‡С‚Рё РЅР°РІРµСЂРЅСЏРєР° РІС‹Р»РµР·РµС‚ Р·Р°
+        # РєСЂР°СЏ, РµСЃР»Рё libass РїРѕРґСЃС‚Р°РІРёС‚ Р±РѕР»РµРµ С€РёСЂРѕРєРёР№ СЃРёСЃС‚РµРјРЅС‹Р№ С€СЂРёС„С‚.
         longest_word = max((len(token) for token in tokens), default=0)
         shrink = 1.0
         if width_px > safe_width or longest_word > chars:
@@ -724,7 +751,7 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
                 )
 
         if anim == "wordpop":
-            # Пословное динамичное выделение со строгим запретом перекрытия интервалов (в сантисекундах).
+            # РџРѕСЃР»РѕРІРЅРѕРµ РґРёРЅР°РјРёС‡РЅРѕРµ РІС‹РґРµР»РµРЅРёРµ СЃРѕ СЃС‚СЂРѕРіРёРј Р·Р°РїСЂРµС‚РѕРј РїРµСЂРµРєСЂС‹С‚РёСЏ РёРЅС‚РµСЂРІР°Р»РѕРІ (РІ СЃР°РЅС‚РёСЃРµРєСѓРЅРґР°С…).
             cur_cs = cue_start_cs
             for wi, word in enumerate(cue):
                 if cur_cs >= cue_end_cs:
@@ -753,7 +780,7 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
                         else:
                             line_parts.append(f"{{\\1c&H00D4D4D8&}}{tok}")
                     wp_lines.append(" ".join(line_parts))
-                wp_body = "\\N".join(wp_lines)
+                wp_body = _clean_ass_body("\\N".join(wp_lines))
                 dur_s = (w_end_cs - w_start_cs) / 100.0
                 fi = min(65, max(0, round(dur_s * 400))) if wi == 0 else 0
                 fo = min(90, max(0, round(dur_s * 400))) if wi == len(cue) - 1 else 0
@@ -782,7 +809,7 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
             tags = (f"\\fad({min(fade_in, fade_limit)},{min(fade_out, fade_limit)})"
                     f"{size_tag}{style_blur}"
                     f"\\fscx80\\fscy80\\t(0,105,\\fscx112\\fscy112)\\t(105,215,\\fscx100\\fscy100)")
-        else:  # pop (default) — сочный пружинистый вылет 84% -> 109% -> 100%
+        else:  # pop (default) вЂ” СЃРѕС‡РЅС‹Р№ РїСЂСѓР¶РёРЅРёСЃС‚С‹Р№ РІС‹Р»РµС‚ 84% -> 109% -> 100%
             tags = (f"\\fad({min(fade_in, fade_limit)},{min(fade_out, fade_limit)})"
                     f"{size_tag}{style_blur}"
                     f"\\fscx84\\fscy84\\t(0,95,\\fscx109\\fscy109)\\t(95,185,\\fscx100\\fscy100)")
@@ -790,3 +817,5 @@ def build_ass(words: List[Dict[str, Any]], clip_start: float, clip_end: float,
         last_sub_end_cs = max(last_sub_end_cs, cue_end_cs)
 
     return header + "\n".join(events) + "\n"
+
+

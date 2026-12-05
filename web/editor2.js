@@ -1007,7 +1007,8 @@
       hookOverlay.style.display = (ed.subtitles && ed.showHook && ed.hook.trim() && ed.hookOverlayVisible) ? "block" : "none";
       hookOverlay.style.fontFamily = `"${fontCssFamily(ed.subFont)}", sans-serif`;
       hookOverlay.style.fontSize = `${Math.max(12, Math.round(pxSize * 0.85))}px`;
-      hookOverlay.textContent = ed.uppercase ? ed.hook.toUpperCase() : ed.hook;
+      function _cleanPreview(t) { if (typeof t !== "string") return ""; try { var d = document.createElement("textarea"); d.innerHTML = t; t = d.value; } catch (e) {} return t.replace(/(&nbsp;|\[\s*__\s*\]|\[\s*&nbsp;\s*__\s*&nbsp;\s*\]|__)/g, "").replace(/\s+/g, " ").trim(); }
+      hookOverlay.textContent = _cleanPreview(ed.uppercase ? ed.hook.toUpperCase() : ed.hook);
 
       renderLiveCue(mainVid.currentTime || 0, triggerAnim);
     }
