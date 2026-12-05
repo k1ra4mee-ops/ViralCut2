@@ -26,6 +26,49 @@ from ._version import __version__
 from .config import ASSETS_DIR, DATA_DIR, PROJECTS_DIR, WEB_DIR, ffmpeg
 
 
+def _ensure_bundled_game_clips() -> None:
+    """Копирует встроенные ролики слоя игры из папок сборки в DATA_DIR/game_clips.
+
+    Источники (первый найденный выигрывает):
+      - <exe>/_internal/game_clips  (PyInstaller)
+      - <exe dir>/game_clips        (рядом с exe)
+      - assets/game_clips           (dev-режим)
+
+    Копируются только *.mp4 (существующие файлы не перезаписываются).
+    clips.json НЕ перезаписывается — метаданные из сборки не затирают пользовательские.
+    """
+    from . import game_layer as _gl
+
+    src_dirs: list[Path] = []
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        src_dirs.append(exe_dir / "_internal" / "game_clips")
+        src_dirs.append(exe_dir / "game_clips")
+    src_dirs.append(ASSETS_DIR / "game_clips")
+
+    dst_dir = _gl.GAME_DIR
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for src_dir in src_dirs:
+        try:
+            resolved = src_dir.resolve()
+        except OSError:
+            continue
+        if not resolved.is_dir():
+            continue
+        for item in sorted(resolved.iterdir()):
+            if not item.is_file():
+                continue
+            if item.suffix.lower() != ".mp4":
+                continue
+            dest = dst_dir / item.name
+            if dest.exists() and dest.stat().st_size >= 8000:
+                continue
+            try:
+                shutil.copy2(item, dest)
+            except OSError:
+                pass
+
+
 class ProjectIn(BaseModel):
     url: str
     options: Dict[str, Any] = {}
@@ -246,6 +289,7 @@ MAX_FONT_BYTES = 24 * 1024 * 1024
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     """Побочные эффекты старта — здесь, а не на импорте модуля."""
+    _ensure_bundled_game_clips()
     db.init_db()
     db.reset_stale_jobs()
     custom_fonts.sync()

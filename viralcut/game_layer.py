@@ -63,10 +63,12 @@ def normalize_group(raw: Any, default: str = "custom") -> str:
 
 
 def _bundled_dirs() -> List[Path]:
-    """Папки с предустановленными видео из релиза (рядом с KrlzCut.exe или в assets/game_clips)."""
+    """Папки с предустановленными видео из релиза (рядом с KrlzCut.exe, в _internal, или assets/game_clips)."""
     candidates: List[Path] = [ASSETS_DIR / "game_clips"]
     if getattr(sys, "frozen", False):
-        candidates.insert(0, Path(sys.executable).resolve().parent / "game_clips")
+        exe_dir = Path(sys.executable).resolve().parent
+        candidates.insert(0, exe_dir / "game_clips")
+        candidates.insert(0, exe_dir / "_internal" / "game_clips")
     out: List[Path] = []
     seen = {GAME_DIR.resolve()}
     for d in candidates:

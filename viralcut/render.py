@@ -562,7 +562,7 @@ def render_clip(source: Path, clip_start: float, clip_end: float, out_path: Path
     audio_only = not info.get("has_video", bool(info["width"] and info["height"]))
 
     pip_layout = str((pip or {}).get("layout") or "overlay").strip().lower()
-    pip_cam = (pip or {}).get("cam") if (pip and pip.get("enabled", True) and not game_cfg and not audio_only) else None
+    pip_cam = (pip or {}).get("cam") if (pip and pip.get("enabled", True) and not audio_only) else None
     corner = (pip or {}).get("cam_corner")
     if pip_cam is None and corner and pip and pip.get("enabled", True) and not game_cfg and not audio_only:
         share = float((pip or {}).get("cam_share", 0.28))
